@@ -14,6 +14,8 @@ const send = (message: object) => host.ReactNativeWebView?.postMessage(JSON.stri
 /** The app keeps a copy of what is saved, because a phone may clear a web view's own storage. */
 export const mirror = (key: string, text: string) => send({ type: 'save', key, text });
 export const buzz = (kind: 'key' | 'wrong' | 'win') => send({ type: 'buzz', kind });
+/** So that the clock and battery at the top of the phone can be read over the board in use. */
+export const tellScheme = (scheme: string) => send({ type: 'bar', style: scheme === 'dark' ? 'light' : scheme === 'light' ? 'dark' : 'auto' });
 export const shareNatively = (text: string) => send({ type: 'share', text });
 /** Google's own screen for changing the choice about adverts. Only offered where the law asks for it. */
 export const openAdChoices = () => send({ type: 'adChoices' });
