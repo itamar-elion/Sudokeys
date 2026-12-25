@@ -136,7 +136,7 @@ function showMenu(): void {
   const actions: Action[] = [
     ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
     [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), () => showScores()],
-    ...(inApp ? [[t('pro'), showPro] as Action] : []),
+    ...(offersPro() ? [[t('pro'), showPro] as Action] : []),
     [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); intro(); draw(); showMenu(); }],
   ];
   if (!game.over) actions.push([t('resume'), closePanel]);
@@ -193,7 +193,7 @@ function showWorld(world = 0): void {
       : t('worldLocked', { n: world - 1 });
     body.append(Object.assign(document.createElement('p'), { className: 'locked', textContent: text }));
     if (state.kind === 'waiting') actions.unshift([t('openNow'), () => void openWorld(world), true]);
-    actions.splice(-1, 0, [t('pro'), showPro]);
+    if (offersPro()) actions.splice(-1, 0, [t('pro'), showPro]);
   }
   panel(t('world', { n: world }), '', actions, body);
 }
@@ -209,18 +209,17 @@ async function openWorld(world: number): Promise<void> {
   say(t('worldOpened', { n: world }));
 }
 
+/** Pro is not mentioned anywhere until it can really be bought. */
+const offersPro = () => inApp && store.available;
+
 function showPro(): void {
   count('pro_open');
   if (store.isPro()) return panel(t('proOn'), t('proAbout'), [[t('menu'), showMenu]]);
   const buy = (plan: Plan) => () => void store.buy(plan).then((ok) => { showPro(); if (!ok) say(t('buyFailed')); });
   const actions: Action[] = [[t('monthly'), buy('monthly')], [t('yearly'), buy('yearly'), true]];
-  if (store.available) actions.push([t('restore'), () => void store.restore().then(showPro)]);
-  actions.push([t('menu'), showMenu]);
+  actions.push([t('restore'), () => void store.restore().then(showPro)], [t('menu'), showMenu]);
   const about = Object.assign(document.createElement('p'), { textContent: t('proTrial') });
   panel(t('pro'), t('proAbout'), actions, about);
-  if (store.available) return;
-  $('panel').querySelectorAll('button').forEach((b, i) => { if (i < 2) b.disabled = true; });
-  about.append(document.createElement('br'), Object.assign(document.createElement('b'), { textContent: t('proSoon') }));
 }
 
 // ---------- daily challenge ----------

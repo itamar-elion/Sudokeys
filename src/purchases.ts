@@ -1,7 +1,7 @@
 export type Plan = 'monthly' | 'yearly';
 
 export interface Purchases {
-  /** False until a store is connected: the Pro screen then only says what is coming. */
+  /** False until a store is connected. Until then the game doesn't mention Pro. */
   readonly available: boolean;
   isPro(): boolean;
   /** Resolves true once the player has Pro. A new subscriber's first week is free, which the store applies. */
