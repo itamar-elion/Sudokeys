@@ -27,5 +27,5 @@ export function dailyIndex(day: string): number {
 }
 export function dailySetup(day: string): Setup {
   const i = dailyIndex(day);
-  return { mode: 'daily', level: 0, day, seed: 1_000_000 + i, goal: 0, difficulty: null, seconds: RULES.startSeconds, start: daily[i] };
+  return { mode: 'daily', level: 0, day, seed: 1_000_000 + i, goal: 0, difficulty: null, seconds: RULES.dailySeconds, start: daily[i] };
 }

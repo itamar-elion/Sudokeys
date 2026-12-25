@@ -1,15 +1,17 @@
 import '@fontsource-variable/rubik';
 import './style.css';
 import { demoAds } from './ads';
+import { beginRun, count, deleteScores, endRunOnline, getTable, sendCounts, sendPending, type Table } from './api';
 import { pickEdition } from './edition';
 import { BOXES, BOX_CELLS, CELLS, PEERS, boxOf } from './engine';
-import { RULES, endlessSetup, guideGame, keySeconds, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
+import { RULES, chancesLeft, endlessSetup, guideGame, keySeconds, logVideo, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
 import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelGoal, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
+import { nickname } from './nickname';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
-import { addRun, bestKeys, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
+import { addRun, bestKeys, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -50,8 +52,12 @@ function drawStats(): void {
   $('stat1').classList.toggle('low', timed && seconds < 30);
   $('v2').textContent = game.goal ? `${game.keys}/${game.goal}` : String(game.keys);
   $('l2').textContent = t('keys');
-  $('v3').textContent = String(game.mode === 'endless' ? Math.max(bestKeys(), game.keys) : game.mistakes);
-  $('l3').textContent = t(game.mode === 'endless' ? 'best' : 'mistakes');
+  const chances = chancesLeft(game);
+  $('v3').textContent = chances === null ? String(game.mistakes) : '●'.repeat(chances) + '○'.repeat(RULES.chances - chances);
+  if (chances === null) $('v3').removeAttribute('aria-label');
+  else $('v3').setAttribute('aria-label', t('chancesLeft', { n: chances }));
+  $('v3').parentElement!.classList.toggle('low', chances === 1 || chances === 0);
+  $('l3').textContent = t(chances === null ? 'mistakes' : 'chances');
   $('hint').textContent = game.hints > 0 || !videoHelps() ? t('hint', { n: game.hints }) : t('moreHints');
   $('notes').textContent = t('notes');
   $('pause').textContent = t(game.mode === 'guide' ? 'skip' : 'pause');
@@ -119,13 +125,15 @@ const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 function showMenu(): void {
   const actions: Action[] = [
     ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
-    [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), showScores],
+    [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), () => showScores()],
     ...(inApp ? [[t('pro'), showPro] as Action] : []),
     [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); intro(); draw(); showMenu(); }],
   ];
   if (!game.over) actions.push([t('resume'), closePanel]);
   panel('Sudokeys', t('about'), actions);
-  if (!inApp) $('panel').append(Object.assign(document.createElement('p'), { className: 'quiet', textContent: t('appComing') }));
+  const foot = Object.assign(document.createElement('p'), { className: 'quiet', textContent: inApp ? '' : `${t('appComing')} ` });
+  foot.append(Object.assign(document.createElement('a'), { textContent: t('privacy'), href: `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}` }));
+  $('panel').append(foot);
   $('panel').classList.add('menu');
 }
 
@@ -187,6 +195,7 @@ async function openWorld(world: number): Promise<void> {
 }
 
 function showPro(): void {
+  count('pro_open');
   if (store.isPro()) return panel(t('proOn'), t('proAbout'), [[t('menu'), showMenu]]);
   const buy = (plan: Plan) => () => void store.buy(plan).then((ok) => { showPro(); if (!ok) say(t('buyFailed')); });
   const actions: Action[] = [[t('monthly'), buy('monthly')], [t('yearly'), buy('yearly'), true]];
@@ -210,7 +219,7 @@ function showDaily(): void {
   if (done) {
     const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
     if (done.keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: done.keys }), true));
-    return panel(t('dailyDone'), `${t('collected', { n: done.keys })}. ${t('dailyNext')}`, actions);
+    return panel(t('dailyDone'), `${t('collected', { n: done.keys })}. ${t('dailyNext')}`, actions, sharedTable(getTable('daily', day)));
   }
   if (game?.mode === 'daily' && game.day === day && !game.over) return closePanel();
   const saved = savedGame('daily');
@@ -223,24 +232,67 @@ function closeOldDaily(): void {
   const saved = savedGame('daily');
   if (!saved || saved.day === localDay()) return;
   saveDaily(saved.day, saved);
+  void endRunOnline(saved);
   saveGame({ ...saved, over: true });
 }
 
-function showScores(): void {
-  const runs = topRuns();
+type Cells = (string | number)[];
+function makeTable(head: string[], rows: { cells: Cells; me?: boolean }[]): HTMLTableElement {
   const table = document.createElement('table');
-  const row = (cells: string[], tag: 'th' | 'td') => {
+  const add = (cells: Cells, tag: 'th' | 'td') => {
     const tr = table.insertRow();
-    for (const c of cells) tr.append(Object.assign(document.createElement(tag), { textContent: c }));
+    cells.forEach((c, k) => tr.append(Object.assign(document.createElement(tag), { textContent: String(c), className: head[k] === t('keys') ? 'keys' : '' })));
+    return tr;
   };
-  row([t('place'), t('keys'), t('date')], 'th');
-  runs.forEach((r, i) => row([String(i + 1), String(r.keys), new Date(r.at).toLocaleDateString(currentLang(), { day: 'numeric', month: 'short' })], 'td'));
-  panel(t('scores'), runs.length ? '' : t('noScores'), [[t('newGame'), () => start(endlessSetup()), true], [t('menu'), showMenu]], runs.length ? table : undefined);
+  add(head, 'th');
+  for (const { cells, me } of rows) add(cells, 'td').className = me ? 'me' : '';
+  return table;
+}
+
+/** The shared table. It fills in when the server answers, and says so when it doesn't. */
+function sharedTable(answer: Promise<Table | null>): HTMLElement {
+  const box = document.createElement('div');
+  const note = (text: string) => Object.assign(document.createElement('p'), { textContent: text });
+  box.append(note(t('loading')));
+  void answer.catch(() => null).then((table) => {
+    if (!table) return box.replaceChildren(note(t('noTable')));
+    if (!table.top.length) return box.replaceChildren(note(t('emptyTable')));
+    box.replaceChildren(makeTable(
+      ['', t('name'), t('keys'), t('mistakes')],
+      table.top.map((x, i) => ({ cells: [i + 1, x.me ? `${nickname(x.name)} (${t('you')})` : nickname(x.name), x.keys, x.mistakes], me: x.me })),
+    ));
+    const { mine } = table;
+    if (mine) box.prepend(note(t(mine.place ? 'yourPlace' : 'yourPlaceFar', { n: mine.place ?? 0, name: nickname(mine.name) })));
+  });
+  return box;
+}
+
+function showScores(mode: 'daily' | 'endless' = 'daily'): void {
+  const body = document.createElement('div');
+  const tabs = body.appendChild(Object.assign(document.createElement('div'), { className: 'tabs' }));
+  for (const m of ['daily', 'endless'] as const) {
+    const b = tabs.appendChild(Object.assign(document.createElement('button'), { textContent: t(m === 'daily' ? 'today' : 'endlessShort') }));
+    b.setAttribute('aria-pressed', String(m === mode));
+    b.onclick = () => showScores(m);
+  }
+  body.append(sharedTable(getTable(mode, localDay())));
+  if (mode === 'endless') {
+    const runs = topRuns();
+    body.append(Object.assign(document.createElement('h3'), { textContent: t('thisDevice') }));
+    body.append(runs.length
+      ? makeTable(['', t('keys'), t('date')], runs.map((x, i) => ({ cells: [i + 1, x.keys, new Date(x.at).toLocaleDateString(currentLang(), { day: 'numeric', month: 'short' })] })))
+      : Object.assign(document.createElement('p'), { textContent: t('noScores') }));
+  }
+  panel(t('scores'), '', [[t('menu'), showMenu], [t('forget'), askForget]], body);
+}
+function askForget(): void {
+  const forget = () => void deleteScores().then(() => { showScores(); say(t('forgotten')); }, () => { showScores(); say(t('forgetFailed')); });
+  panel(t('forget'), t('forgetSure'), [[t('back'), () => showScores(), true], [t('forget'), forget]]);
 }
 
 // ---------- play ----------
 const intro = () => say(
-  game.mode === 'guide' ? t('guideFill') : game.mode === 'level' ? t('introLevel', { n: game.goal }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless'),
+  game.mode === 'guide' ? t('guideFill') : game.mode === 'level' ? t('introLevel', { n: game.goal }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless', { n: RULES.dailySeconds / 60 }),
 );
 
 function play(g: Game): void {
@@ -262,7 +314,7 @@ function playEndless(): void {
   const resume = () => { if (run === game) closePanel(); else play(run); };
   if (!run.started) return resume();
   panel(t('runOpen'), t('collected', { n: run.keys }), [
-    [t('resume'), resume, true], [t('newRun'), () => { closeRun(run); start(endlessSetup()); }], [t('menu'), showMenu],
+    [t('resume'), resume, true], [t('newRun'), () => { closeRun(run); void endRunOnline(run); count('endless_end'); start(endlessSetup()); }], [t('menu'), showMenu],
   ]);
 }
 /** Ends an endless run, with its keys counted. */
@@ -282,6 +334,7 @@ function startGuide(): void {
   play(guide.game);
 }
 function endGuide(): void {
+  count('guide_end');
   target = -1;
   guideSeen();
   afterGuide();
@@ -292,30 +345,42 @@ function resumeGame(g: Game): void {
 }
 
 const shareAction = (text: string, primary = false): Action => [t('share'), () => void shareText(text).then((r) => {
+  if (r === 'shared' || r === 'copied') count('share');
   if (r === 'copied') say(t('copied'));
   if (r === 'failed') say(t('shareFailed'));
 }), primary];
 
-/** The clock ran out for good. */
-function endRun(): void {
+/** The first digit or note of a run against the clock asks the server for its number. */
+function noteStart(g: Game): void {
+  if (!g.seconds || g.run) return;
+  count(g.mode === 'daily' ? 'daily_start' : 'endless_start');
+  void beginRun(g).then(() => { if (g === game) saveGame(g); });
+}
+
+/** The clock ran out for good, the player ended the run, or `mistake` says what the third mistake was. */
+function endRun(mistake = ''): void {
   const { keys, mode, day } = game;
   const isBest = mode === 'endless' && keys > bestKeys();
   game.over = true;
   saveGame(game);
   drawStats();
   const collected = t('collected', { n: keys });
+  count(mode === 'daily' ? 'daily_end' : 'endless_end');
+  // When there is nothing to hand in, the table still shows how the others did.
+  const table = sharedTable(endRunOnline(game).then((x) => x ?? getTable(mode === 'daily' ? 'daily' : 'endless', day)));
   if (mode === 'daily') {
     saveDaily(day, game);
     const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
     if (keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: keys }), true));
-    return panel(t('dailyOver'), `${collected}. ${t('dailyNext')}`, actions);
+    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${collected}. ${t('dailyNext')}`, actions, table);
   }
   closeRun(game);
-  panel(t(isBest ? 'newBest' : game.secondsLeft > 0 ? 'runOver' : 'timeUp'), collected, [
+  const why = t(mistake ? 'outOfChances' : game.secondsLeft > 0 ? 'runOver' : 'timeUp');
+  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}`, [
     [t('newGame'), () => start(endlessSetup()), true],
     ...(keys ? [shareAction(t('shareEndless', { n: keys }))] : []),
-    [t('scores'), showScores], [t('menu'), showMenu],
-  ]);
+    [t('scores'), () => showScores('endless')], [t('menu'), showMenu],
+  ], table);
 }
 
 /** Whole seconds of play, or null when they weren't counted from the start. */
@@ -373,13 +438,21 @@ function flyKey(closed: number, opened: number): void {
 async function show(result: PlaceResult, cell: number, digit: number): Promise<void> {
   if (result.kind === 'ignored') return;
   if (result.kind === 'wrong') {
-    say(t(result.clash ? 'clash' : 'unfit', { d: digit }) + (!result.penalty ? '' : t('penalty', { n: result.penalty })));
+    const why = t(result.clash ? 'clash' : 'unfit', { d: digit });
+    say(why);
     const e = $('c' + cell);
     e.classList.remove('wrong');
     void e.offsetWidth; // restarts the shake
     e.classList.add('wrong');
     drawStats();
-    return;
+    saveGame(game);
+    if (!game.over) return;
+    // The third mistake: a moment to see it, and the run is over.
+    busy = true;
+    say(t('outOfChances'));
+    await wait(900);
+    busy = false;
+    return endRun(why);
   }
   if (result.kind === 'placed') {
     say('');
@@ -396,7 +469,7 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   drawStats();
   if (result.kind === 'key') {
     saveGame(game);
-    say(game.seconds ? t('keyTime', { n: keySeconds(game.keys) }) : t('key'));
+    say(game.mode === 'endless' ? t('keyTime', { n: keySeconds(game.keys) }) : t('key'));
     if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
     if (!matchMedia('(prefers-reduced-motion:reduce)').matches) flyKey(result.closed, result.opened);
     else box.classList.remove('done');
@@ -413,12 +486,15 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   busy = true;
   saveGame(game);
   if (result.kind === 'won') {
+    count('level_win');
+    if (game.level % WORLD_SIZE === 0) count('world_done');
     saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
     say(t('lastKey'));
     await wait(700);
     if (!store.isPro()) await ads.afterLevel(game.level);
   } else if (game.mode === 'endless') addRun(game.keys);
   else if (game.mode === 'daily') saveDaily(game.day, game);
+  if (result.kind === 'stuck') void endRunOnline(game);
   if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
   box.classList.remove('done');
   busy = false;
@@ -437,22 +513,27 @@ function enter(digit: number): void {
   if (game.values[selected]) return void say(t('cellFull'));
   if (notesOn) {
     toggleNote(game, selected, digit);
+    noteStart(game);
     saveGame(game);
     return draw();
   }
   const cell = selected;
   // A second key takes over from the first one's flight.
   if (BOX_CELLS[boxOf(cell)].filter((i) => !game.values[i]).length === 1) flight?.end();
-  void show(place(game, cell, digit), cell, digit);
+  const result = place(game, cell, digit);
+  noteStart(game);
+  void show(result, cell, digit);
 }
 
 function hint(): void {
   if (blocked()) return;
+  if (game.hints < 1) count('hints_out');
   if (game.hints < 1) return videoHelps() ? offer('hints') : void say(t('noHintsLeft'));
   flight?.end();
   const h = useHint(game);
   if (!h) return void say(t('noHint'));
   selected = h.cell;
+  noteStart(game);
   void show(h.result, h.cell, h.digit);
   if (h.result.kind === 'placed') say(t('hinted', { d: h.digit }));
 }
@@ -461,6 +542,7 @@ function hint(): void {
 /** Plays a video in the panel. Pro players get the reward without one. */
 async function earnReward(): Promise<boolean> {
   if (store.isPro()) return true;
+  count('video_offer');
   const bar = Object.assign(document.createElement('div'), { className: 'progress' });
   const fill = bar.appendChild(document.createElement('i'));
   const left = document.createElement('p');
@@ -470,18 +552,22 @@ async function earnReward(): Promise<boolean> {
   return ads.rewarded((done, seconds) => {
     fill.style.width = `${done * 100}%`;
     if (!ads.real) left.textContent = t('adLeft', { n: seconds });
+  }).then((earned) => {
+    if (earned) count('video_done');
+    return earned;
   }).catch(() => false);
 }
 
 /** App only. Hints in any game but the daily challenge, and one extra minute in an endless run. */
 function offer(reward: 'hints' | 'time'): void {
   const time = reward === 'time';
-  const decline = time ? endRun : closePanel;
+  const decline = time ? () => endRun() : closePanel;
   const take = () => void earnReward().then((earned) => {
     if (!earned) {
       decline();
       return say(t('adFailed'));
     }
+    logVideo(game, reward);
     if (time) {
       game.secondsLeft = RULES.adSeconds;
       game.extraTimeUsed = true;
@@ -536,7 +622,7 @@ $('notes').onclick = toggleNotes;
 $('hint').onclick = hint;
 const pause = () => panel(t('paused'), '', [
   [t('resume'), closePanel, true],
-  ...(game.mode === 'endless' && game.started ? [[t('endRun'), endRun] as Action] : []),
+  ...(game.mode === 'endless' && game.started ? [[t('endRun'), () => endRun()] as Action] : []),
   [t('menu'), showMenu],
 ]);
 $('pause').onclick = () => {
@@ -585,12 +671,21 @@ setInterval(() => {
   if (videoHelps() && !game.extraTimeUsed) offer('time');
   else endRun();
 }, 200);
-addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game);
-  else closeOldDaily(); });
+addEventListener('visibilitychange', () => { 
+  if (!document.hidden) return closeOldDaily();
+  saveGame(game);
+  sendCounts(inApp ? 'app' : 'site');
+});
 
 // ---------- start ----------
 initLang();
 closeOldDaily();
 moveOldLevel();
+const visit = noteVisit(localDay());
+if (visit) count('open');
+if (visit === 'first') count('first_open');
+if (visit === 'nextDay') count('back_next_day');
+if (visit === 'afterWeek') count('back_after_week');
+void sendPending();
 if (needsGuide()) startGuide();
 else home();

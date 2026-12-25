@@ -15,13 +15,15 @@ What is in it:
   mistakes earn more stars, and the solving time shows once the level is won, next to the best one so
   far. Worlds 1 and 2 follow each other. From world 3 on, a finished world is followed by a day's wait
   before the next one opens, or a video opens it at once.
-- **Daily challenge:** one board a day by the player's own calendar, the same for everyone, played by
-  the rules of Endless with one counted attempt and no video help. A year of boards is stored, and then
+- **Daily challenge:** one board a day by the player's own calendar, the same for everyone, with one
+  counted attempt: as many keys as possible in 5 minutes. Keys add no time, three mistakes end it, and
+  videos can't help. Boxes get harder as in Endless. A year of boards is stored, and then
   they start over.
 - **Endless:** collect as many keys as you can before time runs out. Boxes get harder with
-  every key up to the 18th, and a key adds less time as they do (18 seconds at first). A mistake costs 5
-  seconds, the next one 10, then 15, and every key takes
-  one step off again. The ten best runs are kept in the browser.
+  every key up to the 18th, and a key adds less time as they do (18 seconds at first). Three
+  mistakes end the run, here and in the daily challenge. The ten best runs are kept in the browser.
+- **Shared tables:** today's challenge and the best Endless runs of all players, under made-up nicknames.
+  The server checks every run from its moves. Players can delete their scores in the game.
 - **First visit:** one marked box to finish on a practice board, which can be skipped.
 - **Hints:** three per game. After that, a rewarded video gives two more. When the endless clock runs
   out, a video gives one extra minute, once per game.
@@ -40,6 +42,27 @@ npm run build    # output in dist/
 npm run boards   # makes the stored boards again; this changes every level, so only on purpose
 ```
 
+## The server
+
+The site runs on Cloudflare Pages, with a small server in `functions/` and a D1 database. Every merge into
+`dev` publishes both. The game works without the server: results then stay on the device.
+
+```
+npx wrangler d1 migrations apply sudokeys --local    # once, for a local database
+npm run build && npx wrangler pages dev              # the site with its server
+npx wrangler d1 migrations apply sudokeys --remote   # the live database, before merging a new migration
+```
+
+`CONTACT_EMAIL`, the address on the privacy page, is a secret of the Pages project. Without it the page has no
+contact line. What happens in the game is only counted, as totals a day:
+
+```sql
+SELECT day, name, n FROM counts ORDER BY day DESC, name;
+```
+
+What the check can't see: whether the sudoku was solved by the player's own head, and a browser with its
+data cleared counts as a new player.
+
 ## Code
 
 | File | What it holds |
@@ -51,6 +74,9 @@ npm run boards   # makes the stored boards again; this changes every level, so o
 | `src/progress.ts` | Stars, times, and which worlds are open |
 | `src/main.ts` | Screen, input and clock |
 | `src/storage.ts` | Progress saved in the browser |
+| `src/api.ts` | Talking to the server |
+| `src/verify.ts` | Checking a run from its moves, on the server |
+| `functions/` | The server and the privacy page |
 | `src/share.ts` | Sharing a result |
 | `src/ads.ts` | Rewarded video, and the place for an advert after a level |
 | `src/purchases.ts` | Pro |
@@ -61,6 +87,5 @@ npm run boards   # makes the stored boards again; this changes every level, so o
 - **Real videos.** `src/ads.ts` has a 5-second stand-in with no advert, and an empty `afterLevel`.
 - **Real purchases.** `src/purchases.ts` has no store behind it. `npm run dev` can try Pro with
   `localStorage['sudokeys-dev-pro'] = '1'`; a build can't.
-- **A shared leaderboard.** Scores stay on the device. Sharing them needs a server.
 - **The two-board mode,** where locked boxes swap to a second board that is revealed at the end. In a
   first simulation almost every game got stuck near the end, so its rules need more work.
