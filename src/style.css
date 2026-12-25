@@ -29,8 +29,8 @@ h1{font-size:28px;line-height:1.05;font-weight:700;margin:0}
 .target{outline:4px solid #ffb400;outline-offset:-4px;z-index:1}
 .target .cell{background:light-dark(#fff8e0,#3a3420)}
 .target .cell.selected{background:var(--sel)}
-.guide .stat{visibility:hidden}
-.guide #hint,.guide #menu,.guide #notes{visibility:hidden}
+.guide #hint,.guide #menu,.guide #notes{display:none}
+.guide #tools{grid-template-columns:minmax(0,140px);justify-content:center}
 .done .cell{background:#ffdf80;color:#1c2529}
 .wrong{animation:sh .3s}
 @keyframes sh{25%{transform:translateX(-4px)}
@@ -79,6 +79,7 @@ main{--w:min(100%,max(270px,100dvh - 350px));gap:10px}
 #pad{grid-template-columns:repeat(5,minmax(0,1fr))}
 #pad button{height:46px}
 #msg{font-size:15px}
+h1{font-size:23px}
 }
 /* A phone on its side: everything else beside the board. */
 @media(orientation:landscape) and (max-height:520px){
@@ -90,3 +91,8 @@ header,#msg,#pad,#tools{grid-column:2}
 h1{font-size:20px}
 .cell{font-size:clamp(18px,5.4vh,28px)}
 }
+.guide-end #pad,.guide-end #tools{visibility:hidden}
+.guide-end .panel{inset:calc(100% + 10px) 0 auto;min-height:0;max-height:none;border:0;padding:0;gap:8px;overflow:visible}
+.guide-end .panel h2{font-size:20px}
+.guide-end .panel p{font-size:15px;line-height:1.35}
+@media(orientation:landscape) and (max-height:520px){.guide-end .panel{inset:80px auto auto;inset-inline-start:calc(100% + 24px);width:min(420px,100vw - 100dvh - 40px)}}

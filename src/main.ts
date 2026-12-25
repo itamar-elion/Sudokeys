@@ -62,6 +62,14 @@ function drawStats(): void {
   $('notes').textContent = t('notes');
   $('pause').textContent = t(game.mode === 'guide' ? 'skip' : 'pause');
   document.body.classList.toggle('guide', game.mode === 'guide');
+  // The guide shows the top row of the game that comes after it, so that it is already familiar.
+  if (game.mode === 'guide' && !inApp) {
+    $('v1').textContent = clock(RULES.dailySeconds);
+    $('l1').textContent = t('time');
+    $('v3').textContent = '●'.repeat(RULES.chances);
+    $('v3').setAttribute('aria-label', t('chancesLeft', { n: RULES.chances }));
+    $('l3').textContent = t('chances');
+  } else if (game.mode === 'guide') $('v1').textContent = '1';
   $('menu').textContent = t('menu');
 }
 
@@ -336,6 +344,7 @@ function startGuide(): void {
 function endGuide(): void {
   count('guide_end');
   target = -1;
+  document.body.classList.remove('guide-end');
   guideSeen();
   afterGuide();
 }
@@ -479,7 +488,11 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
       draw();
       await wait(1100);
       busy = false;
-      return panel(t('guideDone'), t('guideRules'), [[t('letsPlay'), endGuide, true]]);
+      say('');
+      panel(t('guideDone'), t(inApp ? 'guideRulesLevels' : 'guideRules'), [[t('letsPlay'), endGuide, true]]);
+      // Below the board, so that the board and the top row stay in sight.
+      document.body.classList.add('guide-end');
+      return;
     }
     return draw();
   }
