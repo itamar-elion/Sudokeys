@@ -1,5 +1,5 @@
 [hidden]{display:none!important}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14191c);--ink:light-dark(#1c2529,#eef2f2);--cell:light-dark(#fff,#1c2427);--given:light-dark(#1c2529,#eef2f2);--mine:light-dark(#0b7d80,#6fd6d6);--line:light-dark(#e1e7e7,#313c40);--frame:light-dark(#8d9b9d,#5b6b70);--door:#128f92;--door2:#0b6f73;--lock:light-dark(#e0f2f1,#1b3f42);--same:light-dark(#c5e9e7,#27666a);--peer:light-dark(#f3f6f6,#242e32);--sel:light-dark(#ffdf80,#806112);--btn:light-dark(#f0f4f4,#242e32);--btnink:var(--ink)}
+:root,.board-plain{color-scheme:light dark;--bg:light-dark(#fff,#14191c);--ink:light-dark(#1c2529,#eef2f2);--cell:light-dark(#fff,#1c2427);--given:light-dark(#1c2529,#eef2f2);--mine:light-dark(#0b7d80,#6fd6d6);--line:light-dark(#e1e7e7,#313c40);--frame:light-dark(#8d9b9d,#5b6b70);--door:#128f92;--door2:#0b6f73;--lock:light-dark(#e0f2f1,#1b3f42);--same:light-dark(#c5e9e7,#27666a);--peer:light-dark(#f3f6f6,#242e32);--sel:light-dark(#ffdf80,#806112);--btn:light-dark(#f0f4f4,#242e32);--btnink:var(--ink)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -123,22 +123,20 @@ h1{font-size:20px}
 .xp .made .gold{animation:made .7s}
 @keyframes made{40%{transform:scale(1.7) rotate(-20deg)}}
 /* The board of skins, drawn as the game's own board. */
-.skins{direction:ltr;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;border-radius:10px;overflow:hidden;background:var(--frame)}
-.panel .skins .tile{position:relative;overflow:hidden;min-height:0;height:88px;padding:0 0 22px;border:0;border-radius:0;background:var(--cell);display:block}
-.tile .sample{display:grid;grid-template-columns:repeat(3,1fr);height:100%}
+.skins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;border-radius:10px;overflow:hidden;background:var(--frame)}
+.panel .skins .tile{position:relative;overflow:hidden;min-height:0;height:88px;padding:0 0 22px;border:0;border-radius:0;background:var(--bg);display:block}
+.tile .sample{color:var(--ink);gap:1px;background:var(--line);direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);height:100%}
 .tile .cell,.trial .cell{font-size:20px}
 .tile .name{position:absolute;inset:auto 0 0;z-index:1;font-size:13px;line-height:22px;color:var(--ink);background:var(--bg)}
 .tile .door{bottom:22px;color:var(--frame)}
 .tile.using{box-shadow:inset 0 0 0 4px var(--door);z-index:1}
 .tile.using .name{background:var(--door2);color:#fff}
-.tile.reach .door{color:var(--door);animation:reach 1.3s infinite}
-@keyframes reach{50%{color:#c98a00}}
 .tile .gold{position:absolute;z-index:2;left:calc(50% - 22px);top:12px;width:44px;height:44px;animation:turn .8s both}
 @keyframes turn{0%{transform:translateY(120px) scale(1.6)}70%{transform:none}100%{transform:rotate(90deg);opacity:0}}
 .tile.opening .door{animation:none;transition-delay:.8s;transform:scaleX(0)}
 .trial{direction:ltr;display:grid;grid-template-columns:repeat(3,64px);grid-auto-rows:64px;gap:1px;justify-content:center;background:none}
-.trial .cell{border:1px solid var(--line);font-size:26px}
-/* Skins. They change how digits look and nothing else. */
+.trial .cell{box-shadow:0 0 0 1px var(--line);font-size:26px}
+/* Digits. */
 @font-face{font-family:'Sudokeys Hand';src:url(./fonts/hand.woff2) format('woff2')}
 @font-face{font-family:'Sudokeys Pixel';src:url(./fonts/pixel.woff2) format('woff2')}
 .dots{width:62%;height:62%;fill:currentColor}
@@ -146,35 +144,46 @@ h1{font-size:20px}
 .skin-hand .cell,#pad.skin-hand button{font-family:'Sudokeys Hand','Rubik Variable',cursive;font-size:clamp(24px,7.4vw,38px)}
 .skin-pixel .cell,#pad.skin-pixel button{font-family:'Sudokeys Pixel',monospace;font-size:clamp(14px,4.2vw,22px)}
 .skin-roman .cell,#pad.skin-roman button{font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:clamp(12px,3.7vw,19px);letter-spacing:-.04em}
-.tile.skin-hand .cell{font-size:30px}
-.tile.skin-pixel .cell,.tile.skin-roman .cell{font-size:15px}
+.sample.skin-hand .cell{font-size:30px}
+.sample.skin-pixel .cell,.sample.skin-roman .cell{font-size:15px}
 #board .cell small{letter-spacing:0;font-size:clamp(9px,2.3vw,13px)}
 .skin-rainbow .cell.mine{font-weight:400}
 .skin-rainbow .cell{font-weight:700}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d1{color:light-dark(#c4162e,#ff8c98)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d2{color:light-dark(#b34700,#ffab6b)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d3{color:light-dark(#806000,#f2cf4a)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d4{color:light-dark(#2f7514,#9be07a)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d5{color:light-dark(#00756b,#5fe0cf)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d6{color:light-dark(#006bb0,#7cc6ff)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d7{color:light-dark(#4a48c9,#aeb0ff)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d8{color:light-dark(#8b2fb0,#dd9cff)}
-:is(#board,#pad,.tile,.trial).skin-rainbow .d9{color:light-dark(#b01470,#ff93cd)}
-.skin-pastel .cell{--cell:light-dark(#fde4ea,#46303a)}
-.skin-pastel .box:nth-child(2) .cell{--cell:light-dark(#fff0d6,#463a28)}
-.skin-pastel .box:nth-child(3) .cell{--cell:light-dark(#e2f3dc,#2c4230)}
-.skin-pastel .box:nth-child(4) .cell{--cell:light-dark(#dcefff,#283c4c)}
-.skin-pastel .box:nth-child(5) .cell{--cell:light-dark(#ece4fb,#393150)}
-.skin-pastel .box:nth-child(6) .cell{--cell:light-dark(#fde8dc,#4a3329)}
-.skin-pastel .box:nth-child(7) .cell{--cell:light-dark(#dff5ef,#274239)}
-.skin-pastel .box:nth-child(8) .cell{--cell:light-dark(#fbe2f4,#462c42)}
-.skin-pastel .box:nth-child(9) .cell{--cell:light-dark(#f4f2d2,#403f26)}
-.tile.skin-pastel .d5{--cell:light-dark(#dcefff,#283c4c)}
-.tile.skin-pastel .d8{--cell:light-dark(#e2f3dc,#2c4230)}
-.skin-night .cell{--cell:#141a3c;--given:#f4f1ff;--mine:#ffd66b;--peer:#1f2750;--same:#4b3f8f;--sel:#6b4fd0}
-body[data-skin=night]{color-scheme:dark;--btnink:#f1efff;--bg:#0b1027;--ink:#f1efff;--line:#39406e;--frame:#6670ad;--lock:#232a5c;--door:#9c93ff;--door2:#5a4bc4;--btn:#1f2750;--mine:#ffd66b}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d1{color:light-dark(#c4162e,#ff8c98)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d2{color:light-dark(#b34700,#ffab6b)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d3{color:light-dark(#806000,#f2cf4a)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d4{color:light-dark(#2f7514,#9be07a)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d5{color:light-dark(#00756b,#5fe0cf)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d6{color:light-dark(#006bb0,#7cc6ff)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d7{color:light-dark(#4a48c9,#aeb0ff)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d8{color:light-dark(#8b2fb0,#dd9cff)}
+:is(#board,#pad,.sample,.trial).skin-rainbow .d9{color:light-dark(#b01470,#ff93cd)}
+.skin-outline .cell,#pad.skin-outline button{font-weight:700;color:transparent;-webkit-text-stroke:1.3px var(--given)}
+.skin-outline .cell.mine{-webkit-text-stroke-color:var(--mine)}
+.skin-outline .cell small{color:var(--given);-webkit-text-stroke:0}
+.done.done .cell{-webkit-text-stroke-color:#1c2529}
+.skin-chinese .cell,#pad.skin-chinese button{font-family:'PingFang SC','Hiragino Sans','Noto Sans CJK SC','Microsoft YaHei',sans-serif}
+/* Boards. Each is a set of colours. Its color-scheme picks the shades of whatever isn't in the set. */
+[class*=board-]{--btnink:var(--ink)}
+.board-pastel{color-scheme:light dark;--bg:light-dark(#fffafc,#1b181f);--ink:light-dark(#3a2f45,#f3ecf7);--cell:light-dark(#fde4ea,#46303a);--given:var(--ink);--mine:light-dark(#7a3fa0,#e2b8ff);--line:light-dark(#e6d9f0,#5a4d68);--frame:light-dark(#b9a6c9,#6d5f7c);--door:light-dark(#8d63b5,#c39ae6);--door2:#74479c;--lock:light-dark(#efe6f8,#352c40);--same:light-dark(#d9c2f0,#5e4780);--peer:light-dark(#ffffffb0,#ffffff14);--sel:light-dark(#ffdf80,#806112);--btn:light-dark(#f3ebfa,#2c2534)}
+#board .box:nth-child(2){--tint:light-dark(#fff0d6,#463a28)}
+#board .box:nth-child(3){--tint:light-dark(#e2f3dc,#2c4230)}
+#board .box:nth-child(4){--tint:light-dark(#dcefff,#283c4c)}
+#board .box:nth-child(5){--tint:light-dark(#ece4fb,#393150)}
+#board .box:nth-child(6){--tint:light-dark(#fde8dc,#4a3329)}
+#board .box:nth-child(7){--tint:light-dark(#dff5ef,#274239)}
+#board .box:nth-child(8){--tint:light-dark(#fbe2f4,#462c42)}
+#board .box:nth-child(9){--tint:light-dark(#f4f2d2,#403f26)}
+.board-pastel #board .box{--cell:var(--tint)}
+.board-night{color-scheme:dark;--bg:#0b1027;--ink:#f1efff;--cell:#141a3c;--given:#f4f1ff;--mine:#ffd66b;--line:#39406e;--frame:#6670ad;--door:#9c93ff;--door2:#5a4bc4;--lock:#232a5c;--same:#4b3f8f;--peer:#1f2750;--sel:#6b4fd0;--btn:#1f2750}
+.board-paper{color-scheme:light;--bg:#fbf8ee;--ink:#22304a;--cell:#fffdf5;--given:#22304a;--mine:#1d5fbf;--line:#bcd3ea;--frame:#5d7fa8;--door:#4a73a6;--door2:#2f5688;--lock:#e3ecf6;--same:#cfe2f7;--peer:#f0f5f9;--sel:#ffe58a;--btn:#eceee6}
+.board-rose{color-scheme:light;--bg:#fff3f6;--ink:#3b1824;--cell:#fffafb;--given:#3b1824;--mine:#b02457;--line:#f3d3dc;--frame:#c98a9b;--door:#cf4d79;--door2:#a52a56;--lock:#fbdde6;--same:#f8cbd9;--peer:#fdeef2;--sel:#ffdf80;--btn:#fbe3ea}
+.board-ocean{color-scheme:dark;--bg:#06283a;--ink:#e6f7ff;--cell:#0b3a52;--given:#e6f7ff;--mine:#7fe3ff;--line:#1b5571;--frame:#4e93ae;--door:#49c3e6;--door2:#0d6f92;--lock:#0a4b63;--same:#1d6f88;--peer:#10485f;--sel:#96601c;--btn:#0f465f}
+.board-wood{color-scheme:light;--bg:#f0dfc4;--ink:#38220f;--cell:#f8ebd5;--given:#38220f;--mine:#8a3d10;--line:#d9bd92;--frame:#7a5230;--door:#4b2c12;--door2:#6b421e;--lock:#c69a68;--same:#e6c48f;--peer:#f0dcba;--sel:#ffd25e;--btn:#e2c89d}
+.board-neon{color-scheme:dark;--bg:#050507;--ink:#f5f5ff;--cell:#0b0b12;--given:#f5f5ff;--mine:#35f2ff;--line:#23233a;--frame:#ff2bd6;--door:#ff4fe0;--door2:#a3128a;--lock:#1c0b26;--same:#3a1a5c;--peer:#14142a;--sel:#5a2bd6;--btn:#16162a}
+.board-gold{color-scheme:dark;--bg:#17120a;--ink:#fff3d6;--cell:#221a0e;--given:#fff3d6;--mine:#ffd36b;--line:#42331a;--frame:#d4a84a;--door:#f0bf55;--door2:#7d5a12;--lock:#3a2b10;--same:#5f4718;--peer:#2c2212;--sel:#8a6416;--btn:#2e2312}
 .done .cell.cell{color:#1c2529!important}
-@media(prefers-reduced-motion:reduce){.tile.reach .door,.xp .made .gold,.tile .gold{animation:none}}
+@media(prefers-reduced-motion:reduce){.xp .made .gold,.tile .gold{animation:none}}
 @media(orientation:landscape) and (max-height:520px){#combo{grid-column:2}
 #combo:not([hidden])~#wrap{--w:calc(100dvh - 24px)}
 main{grid-template-rows:auto auto auto 1fr auto}

@@ -29,11 +29,13 @@ What is in it:
   out, a video gives one extra minute, once per game.
 - **Pro:** hidden until it can be bought (monthly, yearly, a free first week). The menu shows it once
   `store.available` in `src/purchases.ts` is true.
-- **Combo and XP (app only):** each key gives 10 XP. Keys that follow closely multiply it, up to three
-  times. A mistake, or 14 to 30 seconds without a key, takes the combo down a step. Few mistakes add
+- **Combo and XP (app only):** the first key gives 10 XP, and each one that follows closely gives 10 more
+  than the last, up to 50. A mistake, or 14 to 30 seconds without a key, takes the combo down a step. Few mistakes add
   to the total. XP never touches the shared tables.
-- **Skins (app only):** XP turns into golden keys, and each opens one lock on a board of nine skins,
-  from the middle outwards. The numbers are in `src/xp.ts`, the skins in `src/skins.ts`.
+- **Ranks and skins (app only):** XP raises the player's rank. Each rank up to the 17th opens a lock:
+  a way of writing digits, then a board, in turn. Any digits go with any board, and a locked skin can
+  be tried for one game. The numbers are in `src/xp.ts`, the skins and their order in `src/skins.ts`,
+  their looks at the end of `src/style.css`.
 - **Sharing:** the result of any finished game goes out through the phone's share sheet, or to the
   clipboard on a computer.
 - Hebrew and English, light and dark, phone and keyboard.
@@ -85,7 +87,7 @@ data cleared counts as a new player.
 | `functions/` | The server and the privacy page |
 | `src/share.ts` | Sharing a result |
 | `src/ads.ts` | Rewarded video, and the place for an advert after a level |
-| `src/xp.ts`, `src/skins.ts`, `src/sound.ts` | combos and golden keys, the skins, the sounds |
+| `src/xp.ts`, `src/skins.ts`, `src/sound.ts` | combos and ranks, the skins, the sounds |
 | `src/purchases.ts` | Pro |
 | `src/i18n.ts` | Texts |
 

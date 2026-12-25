@@ -1,10 +1,9 @@
-/** Combos, the XP they multiply, and the golden keys that XP turns into. The shared tables count keys only, never XP. */
+/** Combos, the XP they add, and the ranks that XP leads to. The shared tables count keys only, never XP. */
 import { rampedDifficulty, type Game } from './game';
 
 export const XP = {
-  perKey: 10,
-  /** What a key's XP is multiplied by, from the first key of a combo on. */
-  combo: [1, 1.5, 2, 2.5, 3],
+  /** What the keys of a combo give, from the first one on. */
+  combo: [10, 20, 30, 40, 50],
   /** For a whole game with no mistakes, and with one. */
   clean: 1.5,
   oneMistake: 1.25,
@@ -12,8 +11,8 @@ export const XP = {
   /** A level that was already won. */
   again: 0.25,
 } as const;
-/** XP for each golden key, one after the other. */
-export const KEY_COSTS = [300, 600, 900, 1200, 1500, 2000, 2500, 3000];
+/** XP from a rank to the next: 300 from the first, 600 from the second, and so on. */
+export const rankCost = (rank: number) => 300 * rank;
 
 export interface Combo {
   /** 0 before the first key, then 1 to 5. */
@@ -29,7 +28,6 @@ export const newCombo = (): Combo => ({ step: 0, left: 0, row: 0, best: 0, xp: 0
 
 /** Harder boxes get longer. */
 export const comboSeconds = (g: Pick<Game, 'difficulty' | 'keys'>) => 14 + 16 * (g.difficulty ?? rampedDifficulty(g.keys));
-export const multiplier = (c: Combo) => XP.combo[Math.max(0, c.step - 1)];
 
 /** A finished box. One that a hint finished counts, but doesn't raise the combo. Returns the XP it gave. */
 export function comboKey(c: Combo, seconds: number, hinted = false): number {
@@ -37,7 +35,7 @@ export function comboKey(c: Combo, seconds: number, hinted = false): number {
   if (!hinted) c.row++;
   c.best = Math.max(c.best, c.row);
   c.left = seconds;
-  const got = XP.perKey * multiplier(c);
+  const got = XP.combo[c.step - 1];
   c.xp += got;
   return got;
 }
@@ -65,9 +63,9 @@ export function gameXp(g: Pick<Game, 'mode' | 'mistakes' | 'keys'>, c: Combo, ag
   return Math.round(c.xp * care * (again ? XP.again : 1)) + (g.mode === 'daily' ? XP.daily : 0);
 }
 
-/** How many golden keys this much XP has made, and how far the next one is. `need` is 0 after the last. */
-export function goldenKeys(total: number): { made: number; have: number; need: number } {
-  let made = 0;
-  for (; made < KEY_COSTS.length && total >= KEY_COSTS[made]; made++) total -= KEY_COSTS[made];
-  return { made, have: total, need: KEY_COSTS[made] ?? 0 };
+/** The rank that this much XP has reached, and how far along the next one is. */
+export function rankOf(total: number): { rank: number; have: number; need: number } {
+  let rank = 1;
+  for (; total >= rankCost(rank); rank++) total -= rankCost(rank);
+  return { rank, have: total, need: rankCost(rank) };
 }

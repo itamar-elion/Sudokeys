@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { CLASSIC, SKINS, digitText, inReach, isOpen, noCollection } from '../src/skins';
-import { KEY_COSTS, comboDrop, comboKey, comboTick, gameXp, goldenKeys, newCombo } from '../src/xp';
+import { BOARDS, DIGITS, digitText, isOpen, noCollection, openedBy, rankFor } from '../src/skins';
+import { comboDrop, comboKey, comboTick, gameXp, newCombo, rankOf } from '../src/xp';
 
-it('multiplies keys that come one after the other, up to three times', () => {
+it('gives more for every key that follows closely, up to 50', () => {
   const c = newCombo();
-  expect([1, 2, 3, 4, 5, 6].map(() => comboKey(c, 30))).toEqual([10, 15, 20, 25, 30, 30]);
-  expect(c).toMatchObject({ step: 5, best: 6, xp: 130 });
+  expect([1, 2, 3, 4, 5, 6].map(() => comboKey(c, 30))).toEqual([10, 20, 30, 40, 50, 50]);
+  expect(c).toMatchObject({ step: 5, best: 6, xp: 200 });
 });
 it('goes down one step at a time, by a mistake or by the clock', () => {
   const c = newCombo();
@@ -34,18 +34,14 @@ it('pays for care, for the daily challenge, and less for a level won before', ()
   expect(gameXp({ mode: 'level', mistakes: 2, keys: 5 }, c, true)).toBe(25);
   expect(gameXp({ mode: 'daily', mistakes: 0, keys: 0 }, newCombo())).toBe(0);
 });
-it('makes one golden key for every lock on the board', () => {
-  expect(KEY_COSTS.length).toBe(SKINS.length - 1);
-  expect(goldenKeys(0)).toEqual({ made: 0, have: 0, need: 300 });
-  expect(goldenKeys(950)).toEqual({ made: 2, have: 50, need: 900 });
-  expect(goldenKeys(1e6)).toMatchObject({ made: 8, need: 0 });
-});
-it('opens the skins from the middle outwards', () => {
-  const c = noCollection();
-  expect(isOpen(c, CLASSIC)).toBe(true);
-  expect(SKINS.map((_, p) => p).filter((p) => inReach(c, p))).toEqual([1, 3, 5, 7]);
-  c.opened.push(1);
-  expect(SKINS.map((_, p) => p).filter((p) => inReach(c, p))).toEqual([0, 2, 3, 5, 7]);
+it('opens one skin with every rank, digits and boards in turn', () => {
+  expect(rankOf(0)).toEqual({ rank: 1, have: 0, need: 300 });
+  expect(rankOf(950)).toEqual({ rank: 3, have: 50, need: 900 });
+  expect([1, 2, 3, 4, 17, 18].map(openedBy)).toEqual([undefined, 'outline', 'pastel', 'hand', 'gold', undefined]);
+  const all = [...DIGITS, ...BOARDS];
+  expect(all.map(rankFor).sort((a, b) => a - b)).toEqual([1, 1, ...Array.from({ length: 16 }, (_, k) => k + 2)]);
+  const open = (xp: number) => all.filter((l) => isOpen({ ...noCollection(), xp }, l)).length;
+  expect([0, 299, 300, 900, 40_800, 1e6].map(open)).toEqual([2, 2, 3, 4, 18, 18]);
 });
 it('writes digits the way a skin does', () => {
   expect(digitText(8, 'roman', 'en')).toBe('VIII');

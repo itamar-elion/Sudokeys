@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Linking, Share, StyleSheet, View, useColorScheme } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Storage from 'expo-sqlite/kv-store';
@@ -15,6 +15,7 @@ type Message =
   | { type: 'buzz'; kind: 'key' | 'wrong' | 'win' }
   | { type: 'share'; text: string }
   | { type: 'ad'; id: number }
+  | { type: 'bar'; style: 'light' | 'dark' | 'auto' }
   | { type: 'adChoices' };
 
 /** Puts back what the web view may have lost, before the game starts. */
@@ -34,6 +35,7 @@ const BUZZ = {
 export default function App() {
   const web = useRef<WebView<object>>(null);
   const background = useColorScheme() === 'dark' ? '#14191c' : '#ffffff';
+  const [bar, setBar] = useState<'light' | 'dark' | 'auto'>('auto');
   const before = useMemo(restore, []);
   const source = useMemo(() => ({ html: game, baseUrl: SITE }), []);
   const tell = (message: object) => web.current?.injectJavaScript(`window.fromApp(${JSON.stringify(message)});true;`);
@@ -44,12 +46,13 @@ export default function App() {
     else if (m.type === 'buzz') BUZZ[m.kind]().catch(() => {});
     else if (m.type === 'share') Share.share({ message: m.text }).catch(() => {});
     else if (m.type === 'ad') tell({ type: 'ad', id: m.id, earned: await showRewarded() });
+    else if (m.type === 'bar') setBar(m.style);
     else if (m.type === 'adChoices') await showAdChoices();
   };
 
   return (
     <View style={[styles.fill, { backgroundColor: background }]}>
-      <StatusBar style="auto" />
+      <StatusBar style={bar} />
       <WebView<object>
         ref={web}
         source={source}
