@@ -26,6 +26,11 @@ h1{font-size:28px;line-height:1.05;font-weight:700;margin:0}
 .door{position:absolute;inset:0;background:var(--lock);color:var(--door);transition:transform .45s cubic-bezier(.5,0,.3,1);transform-origin:left}
 .door svg{display:block;width:100%;height:100%}
 .open .door{transform:scaleX(0)}
+.target{outline:4px solid #ffb400;outline-offset:-4px;z-index:1}
+.target .cell{background:light-dark(#fff8e0,#3a3420)}
+.target .cell.selected{background:var(--sel)}
+.guide .stat{visibility:hidden}
+.guide #hint,.guide #menu,.guide #notes{visibility:hidden}
 .done .cell{background:#ffdf80;color:#1c2529}
 .wrong{animation:sh .3s}
 @keyframes sh{25%{transform:translateX(-4px)}
@@ -33,12 +38,13 @@ h1{font-size:28px;line-height:1.05;font-weight:700;margin:0}
 #key{position:absolute;width:15%;left:0;top:0;opacity:0;pointer-events:none}
 #pad{direction:ltr;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
 button{font-family:inherit;touch-action:manipulation}
+#pad .spare{opacity:.35}
 #pad button{height:54px;border:0;border-radius:9px;background:var(--btn);color:var(--btnink);font-size:24px;font-weight:500;cursor:pointer;padding:0}
 #tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #tools button,.panel button{min-height:46px;border:1px solid var(--line);border-radius:9px;background:none;color:var(--ink);font-size:15px;font-weight:500;cursor:pointer;padding:4px}
 #tools button[aria-pressed=true]{background:var(--door2);color:#fff;border-color:var(--door2)}
 button:focus-visible{outline:3px solid var(--door);outline-offset:2px}
-.panel{position:absolute;inset:0;background:var(--bg);border:2px solid var(--frame);border-radius:10px;display:grid;align-content:safe center;gap:10px;padding:5%;text-align:center;overflow:auto}
+.panel{position:absolute;inset:0 0 auto;z-index:2;min-height:100%;max-height:max(100%,100dvh - 150px);background:var(--bg);border:2px solid var(--frame);border-radius:10px;display:grid;align-content:safe center;gap:10px;padding:5%;text-align:center;overflow:auto}
 .panel h2{margin:0;font-size:26px;line-height:1.1;font-weight:700}
 .progress{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .progress i{display:block;height:100%;width:0;background:var(--door)}
@@ -50,8 +56,32 @@ button:focus-visible{outline:3px solid var(--door);outline-offset:2px}
 .panel .levels button{padding:2px;font-size:17px;line-height:1.1}
 .levels small{display:block;font-size:13px;color:var(--door);min-height:15px}
 .levels button:disabled{opacity:.4;cursor:default}
+.menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel .quiet{font-size:14px;opacity:.75}
+.menu h2,.menu p,.menu button:last-of-type:nth-of-type(odd){grid-column:1/-1}
+.worlds{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:8px}
+.panel .worlds button{width:46px;font-size:24px;padding:0}
+.panel button:disabled{opacity:.4;cursor:default}
+.panel p.locked{padding-block:16px;font-size:18px}
 .stars{font-size:34px;line-height:1;color:var(--door)}
 .panel table{width:100%;border-collapse:collapse;text-align:start}
 .panel td,.panel th{padding:5px 4px;border-bottom:1px solid var(--line);font-weight:400;overflow-wrap:anywhere}
 .panel th{font-size:13px}
 .panel td:nth-child(2){font-weight:700}
+/* Narrow phones: wider digit keys in two rows. */
+@media(max-width:379px) and (orientation:portrait){
+main{--w:min(100%,max(270px,100dvh - 350px));gap:10px}
+#pad{grid-template-columns:repeat(5,minmax(0,1fr))}
+#pad button{height:46px}
+#msg{font-size:15px}
+}
+/* A phone on its side: everything else beside the board. */
+@media(orientation:landscape) and (max-height:520px){
+main{--w:calc(100dvh - 24px);display:grid;grid-template-columns:var(--w) minmax(0,420px);grid-template-rows:auto auto 1fr auto;column-gap:24px;row-gap:8px;justify-content:center;align-content:center}
+#wrap{grid-area:1/1/5/2;align-self:center}
+header,#msg,#pad,#tools{grid-column:2}
+#pad{grid-template-columns:repeat(5,minmax(0,1fr));align-self:center}
+.panel{max-height:100%}
+h1{font-size:20px}
+.cell{font-size:clamp(18px,5.4vh,28px)}
+}
