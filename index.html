@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudokeys</title>
+<meta name="description" content="Sudoku where every solved box is a key.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest">
+</head>
+<body>
+<main>
+<header>
+<h1>Sudokeys</h1>
+<div class="stat" id="stat1"><b id="v1"></b><span id="l1"></span></div>
+<div class="stat"><b id="v2" dir="ltr"></b><span id="l2"></span></div>
+<div class="stat"><b id="v3"></b><span id="l3"></span></div>
+</header>
+<p id="msg" aria-live="polite"></p>
+<div id="wrap">
+<div id="board"></div>
+<svg id="key" viewBox="0 0 60 60" aria-hidden="true"><path d="M22 6a16 16 0 1 0 5 31l5 5h6v6h6v6h11V43L37 26A16 16 0 0 0 22 6Zm-4 9a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z" fill="#ffb400" stroke="#1b2a33" stroke-width="3" fill-rule="evenodd"/></svg>
+<div class="panel" id="panel" hidden></div>
+</div>
+<div id="pad"></div>
+<div id="tools"><button id="notes" aria-pressed="false"></button><button id="hint"></button><button id="pause"></button><button id="menu"></button></div>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
