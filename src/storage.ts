@@ -1,4 +1,5 @@
 /** What this browser remembers. */
+import { mirror } from './native';
 import { CURRENT_RULES, type Game, type Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
@@ -15,7 +16,9 @@ function read<T>(key: string, fallback: T): T {
 }
 function write(key: string, value: unknown): void {
   try {
-    localStorage.setItem('sudokeys-' + key, JSON.stringify(value));
+    const text = JSON.stringify(value);
+    localStorage.setItem('sudokeys-' + key, text);
+    mirror('sudokeys-' + key, text);
   } catch {
     // Private window or full storage: the game still works, it just forgets.
   }

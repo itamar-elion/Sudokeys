@@ -1,0 +1,64 @@
+{
+  "expo": {
+    "name": "Sudokeys",
+    "slug": "sudokeys",
+    "owner": "itamar-eilon",
+    "version": "0.1.0",
+    "scheme": "sudokeys",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#FFFFFF",
+    "ios": {
+      "bundleIdentifier": "app.sudokeys.game",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": [
+          "en",
+          "he"
+        ]
+      }
+    },
+    "android": {
+      "package": "app.sudokeys.game",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#E0F2F1"
+      }
+    },
+    "plugins": [
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 160,
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/splash.png",
+            "backgroundColor": "#14191C"
+          }
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "iosAppId": "ca-app-pub-2361340141412210~4256581686",
+          "androidAppId": "ca-app-pub-2361340141412210~6418555646",
+          "delayAppMeasurementInit": true,
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork"
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "a4bab288-f565-43bf-a75e-bd1f8e8bf849"
+      }
+    }
+  }
+}
