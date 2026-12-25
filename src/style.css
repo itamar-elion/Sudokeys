@@ -109,7 +109,9 @@ h1{font-size:20px}
 .step3{--heat:#a86200!important}
 .step4{--heat:#c8421a!important}
 .step5{--heat:#b3124f!important}
-#combo:not([hidden])~#wrap{--w:min(100%,520px,max(270px,100dvh - 366px))}
+#combo:not([hidden])~#wrap{--w:min(100%,520px,max(270px,100dvh - 322px))}
+.guide #combo{display:none}
+@media(max-width:379px) and (orientation:portrait){#combo:not([hidden])~#wrap{--w:min(100%,max(244px,100dvh - 338px))}}
 #pop{--heat:var(--door2);position:absolute;z-index:1;opacity:0;pointer-events:none;white-space:nowrap;padding:2px 10px;border-radius:9px;background:var(--heat);color:#fff;font-size:22px}
 .gold{width:34px;height:34px;flex:none}
 .xp{display:grid;gap:6px;justify-items:center;margin-block:4px 12px}
