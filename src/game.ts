@@ -1,22 +1,40 @@
 /** Rules of Sudokeys. Plain serialisable state; the UI owns the clock and all drawing. */
 import {
-  BOX_CELLS, CELLS, PEERS, boxOf, canFinishBox, candidates, nextDeduction, shuffle, solve, solveRetry,
+  BOXES, BOX_CELLS, CELLS, PEERS, boardRnd, boxOf, canFinishBox, candidates, nextDeduction, shuffle, solve, solveRetry,
   type Board, type Rnd,
 } from './engine';
 
-export const LEVELS = 20;
 export const RULES = {
   hints: 3,
   adHints: 2,
+  /** Endless and the daily challenge. */
   startSeconds: 180,
   keySeconds: 20,
   mistakeSeconds: 5,
   adSeconds: 60,
 } as const;
 
-export interface Game {
-  /** 1..LEVELS, or 0 for endless. */
+export type Mode = 'level' | 'daily' | 'endless';
+
+/** Where a game starts. Everything after it follows from the seed and the player's moves. */
+export interface Setup {
+  mode: Mode;
+  /** The level's number, or 0. */
   level: number;
+  /** The daily challenge's date, or ''. */
+  day: string;
+  seed: number;
+  /** Keys that win the game, or 0 to play until the clock runs out. */
+  goal: number;
+  /** Clues in a newly opened box, or 0 for fewer and fewer as the keys add up. */
+  clues: number;
+  /** 0 for no clock. */
+  seconds: number;
+  /** 81 digits, 0 for empty. Locked boxes are entirely empty. */
+  start: string;
+}
+
+export interface Game extends Setup {
   values: Board;
   /** A full board that agrees with every visible digit. Locked boxes in it may still change. */
   solution: Board;
@@ -31,7 +49,7 @@ export interface Game {
   hints: number;
   mistakes: number;
   secondsLeft: number;
-  /** The endless clock waits for the first digit. */
+  /** The clock waits for the first digit. */
   started: boolean;
   extraTimeUsed: boolean;
   over: boolean;
@@ -45,15 +63,14 @@ export type PlaceResult =
   | { kind: 'won'; closed: number }
   | { kind: 'stuck'; closed: number };
 
-export const levelGoal = (level: number) => 3 + Math.floor((level - 1) / 2);
 export const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes < 3 ? 2 : 1);
+export const endlessClues = (keys: number) => Math.max(2, 5 - Math.floor(keys / 4));
 
-/** Clues shown in a newly opened box: fewer as the game gets harder. */
-const openingClues = (g: Game) =>
-  g.level ? Math.max(2, 6 - Math.floor((g.level - 1) / 4)) : Math.max(2, 5 - Math.floor(g.keys / 4));
+/** The board's own random numbers. Drawn afresh for each move, so a reload changes nothing. */
+const rndOf = (g: Game) => boardRnd(g.seed, g.values, g.keys);
 
-export function createGame(level: number, rnd: Rnd = Math.random): Game {
-  const perBox = level ? Math.max(3, 5 - Math.floor((level - 1) / 6)) : 4;
+/** A start board with four locked boxes, on which some box can be finished. */
+export function makeStart(perBox: number, rnd: Rnd): string {
   for (;;) {
     const solution = solveRetry(Array(81).fill(0), rnd, 50);
     if (!solution) continue;
@@ -67,13 +84,27 @@ export function createGame(level: number, rnd: Rnd = Math.random): Game {
       const empty = BOX_CELLS[boxOf(i)].filter((j) => !values[j]).length;
       if (!locked.has(boxOf(i)) && !values[i] && empty > 2) values[i] = solution[i];
     }
-    if (!canFinishBox(values, locked)) continue;
-    return {
-      level, values, solution, locked: [...locked], mine: [], notes: {}, lastDigits: {}, closedAt: {},
-      keys: 0, hints: RULES.hints, mistakes: 0, secondsLeft: RULES.startSeconds,
-      started: false, extraTimeUsed: false, over: false,
-    };
+    if (canFinishBox(values, locked)) return values.join('');
   }
+}
+
+export function startGame(setup: Setup): Game {
+  const values = [...setup.start].map(Number);
+  const locked = BOXES.filter((b) => BOX_CELLS[b].every((i) => !values[i]));
+  const solution = solveRetry(values, boardRnd(setup.seed, values), 50);
+  if (!solution) throw new Error('This start board has no solution');
+  return {
+    ...setup, values, solution, locked, mine: [], notes: {}, lastDigits: {}, closedAt: {},
+    keys: 0, hints: RULES.hints, mistakes: 0, secondsLeft: setup.seconds,
+    started: false, extraTimeUsed: false, over: false,
+  };
+}
+
+export function endlessSetup(rnd: Rnd = Math.random): Setup {
+  return {
+    mode: 'endless', level: 0, day: '', seed: Math.floor(rnd() * 2 ** 31), goal: 0, clues: 0,
+    seconds: RULES.startSeconds, start: makeStart(4, rnd),
+  };
 }
 
 const canPlay = (g: Game, cell: number) => !g.over && !g.locked.includes(boxOf(cell)) && !g.values[cell];
@@ -86,7 +117,7 @@ export function toggleNote(g: Game, cell: number, digit: number): boolean {
   return true;
 }
 
-export function place(g: Game, cell: number, digit: number, rnd: Rnd = Math.random): PlaceResult {
+export function place(g: Game, cell: number, digit: number): PlaceResult {
   if (!canPlay(g, cell)) return { kind: 'ignored' };
   g.started = true;
   if (g.solution[cell] !== digit) {
@@ -95,11 +126,11 @@ export function place(g: Game, cell: number, digit: number, rnd: Rnd = Math.rand
     if ((candidates(g.values, cell) >> (digit - 1)) & 1) {
       const trial = [...g.values];
       trial[cell] = digit;
-      other = solveRetry(trial, rnd);
+      other = solveRetry(trial, rndOf(g));
     }
     if (!other) {
       g.mistakes++;
-      if (!g.level) g.secondsLeft -= RULES.mistakeSeconds;
+      if (g.seconds) g.secondsLeft -= RULES.mistakeSeconds;
       return { kind: 'wrong', clash: PEERS[cell].some((p) => g.values[p] === digit) };
     }
     g.solution = other;
@@ -113,12 +144,12 @@ export function place(g: Game, cell: number, digit: number, rnd: Rnd = Math.rand
   if (!BOX_CELLS[box].every((i) => g.values[i])) return { kind: 'placed' };
 
   g.keys++;
-  if (!g.level) g.secondsLeft += RULES.keySeconds;
-  if (g.level && g.keys >= levelGoal(g.level)) {
+  if (!g.goal) g.secondsLeft += RULES.keySeconds;
+  if (g.goal && g.keys >= g.goal) {
     g.over = true;
     return { kind: 'won', closed: box };
   }
-  const opened = swapBox(g, box, rnd);
+  const opened = swapBox(g, box);
   if (opened === null) {
     g.over = true;
     return { kind: 'stuck', closed: box };
@@ -127,12 +158,12 @@ export function place(g: Game, cell: number, digit: number, rnd: Rnd = Math.rand
 }
 
 /** Fills one digit for the player. Null when plain logic has nothing to offer. */
-export function useHint(g: Game, rnd: Rnd = Math.random): { cell: number; digit: number; result: PlaceResult } | null {
+export function useHint(g: Game): { cell: number; digit: number; result: PlaceResult } | null {
   if (g.over || g.hints < 1) return null;
   const next = nextDeduction(g.values, new Set(g.locked));
   if (!next) return null;
   g.hints--;
-  return { cell: next[0], digit: next[1], result: place(g, next[0], next[1], rnd) };
+  return { cell: next[0], digit: next[1], result: place(g, next[0], next[1]) };
 }
 
 /**
@@ -142,7 +173,8 @@ export function useHint(g: Game, rnd: Rnd = Math.random): { cell: number; digit:
  * while some locked (still unseen) box in its row or column is free to change with it. Hence the
  * preference for boxes that have a locked neighbour in both.
  */
-function swapBox(g: Game, finished: number, rnd: Rnd): number | null {
+function swapBox(g: Game, finished: number): number | null {
+  const rnd = rndOf(g);
   const board = [...g.values];
   g.lastDigits[finished] = BOX_CELLS[finished].map((i) => g.values[i]);
   g.closedAt[finished] = g.keys;
@@ -173,7 +205,7 @@ function swapBox(g: Game, finished: number, rnd: Rnd): number | null {
       .filter((s): s is Board => s !== null)
       .sort((a, b) => changed(b) - changed(a))
       .slice(0, 3);
-    for (let clues = openingClues(g); clues < 8; clues++) {
+    for (let clues = g.clues || endlessClues(g.keys); clues < 9; clues++) {
       for (const solution of options) {
         for (let k = 0; k < 4; k++) {
           const values = [...board];

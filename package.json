@@ -8,12 +8,14 @@
     "build": "tsc && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "boards": "tsx scripts/make-boards.ts"
   },
   "dependencies": {
     "@fontsource-variable/rubik": "^5.3.1"
   },
   "devDependencies": {
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

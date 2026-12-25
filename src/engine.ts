@@ -27,6 +27,18 @@ export function shuffle<T>(items: readonly T[], rnd: Rnd): T[] {
   return a;
 }
 
+/** Random numbers fixed by a seed and a board, so that the same moves lead to the same game on every phone. */
+export function boardRnd(seed: number, board: Board, step = 0): Rnd {
+  let h = (seed ^ 0x9e3779b9) | 0;
+  for (const x of [step, ...board]) h = Math.imul(h ^ x, 0x01000193) + 0x6d2b79f5;
+  return () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let x = Math.imul(h ^ (h >>> 15), 1 | h);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /** Bit mask of digits that no peer uses (bit 0 = digit 1). */
 export function candidates(board: Board, cell: number): number {
   let mask = 511;
@@ -86,7 +98,7 @@ export function solveRetry(start: Board, rnd: Rnd, attempts = 6): Board | null {
 export function nextDeduction(board: Board, locked: ReadonlySet<number>): [cell: number, digit: number] | null {
   const masks = board.map((d, i) => (d ? 0 : candidates(board, i)));
   for (const i of CELLS) {
-    if (!board[i] && !locked.has(boxOf(i)) && bitCount(masks[i]) === 1) return [i, Math.log2(masks[i]) + 1];
+    if (!board[i] && !locked.has(boxOf(i)) && bitCount(masks[i]) === 1) return [i, 32 - Math.clz32(masks[i])];
   }
   for (const u of UNITS) {
     for (let d = 1; d < 10; d++) {
@@ -96,6 +108,20 @@ export function nextDeduction(board: Board, locked: ReadonlySet<number>): [cell:
     }
   }
   return null;
+}
+
+/** Every digit that plain logic settles right now, for playing in a random order. */
+export function allDeductions(board: Board, locked: ReadonlySet<number>): [cell: number, digit: number][] {
+  const found = new Map<number, number>();
+  const masks = board.map((d, i) => (d ? 0 : candidates(board, i)));
+  for (const i of CELLS) if (!board[i] && !locked.has(boxOf(i)) && bitCount(masks[i]) === 1) found.set(i, 32 - Math.clz32(masks[i]));
+  for (const u of UNITS) {
+    for (let d = 1; d < 10; d++) {
+      const spots = u.filter((i) => (masks[i] >> (d - 1)) & 1);
+      if (spots.length === 1 && !locked.has(boxOf(spots[0])) && !u.some((i) => board[i] === d)) found.set(spots[0], d);
+    }
+  }
+  return [...found];
 }
 
 /** Can plain logic complete some box from here? */
