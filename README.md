@@ -53,8 +53,8 @@ npm run build && npx wrangler pages dev              # the site with its server
 npx wrangler d1 migrations apply sudokeys --remote   # the live database, before merging a new migration
 ```
 
-`CONTACT_EMAIL`, the address on the privacy page, is a secret of the Pages project. Without it the page has no
-contact line. What happens in the game is only counted, as totals a day:
+`CONTACT_EMAIL` in `wrangler.toml` is the address on the privacy page. It is a placeholder for now and needs a
+real one before a store release. What happens in the game is only counted, as totals a day:
 
 ```sql
 SELECT day, name, n FROM counts ORDER BY day DESC, name;
