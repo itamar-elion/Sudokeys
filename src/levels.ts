@@ -12,8 +12,8 @@ export const firstLevel = (world: number) => (world - 1) * WORLD_SIZE + 1;
 export const levelGoal = (level: number) => levels[level - 1].goal;
 
 export function levelSetup(level: number): Setup {
-  const { goal, clues, start } = levels[level - 1];
-  return { mode: 'level', level, day: '', seed: level, goal, clues, seconds: 0, start };
+  const { goal, difficulty, start } = levels[level - 1];
+  return { mode: 'level', level, day: '', seed: level, goal, difficulty, seconds: 0, start };
 }
 
 /** YYYY-MM-DD on the player's own calendar. */
@@ -27,5 +27,5 @@ export function dailyIndex(day: string): number {
 }
 export function dailySetup(day: string): Setup {
   const i = dailyIndex(day);
-  return { mode: 'daily', level: 0, day, seed: 1_000_000 + i, goal: 0, clues: 0, seconds: RULES.startSeconds, start: daily[i] };
+  return { mode: 'daily', level: 0, day, seed: 1_000_000 + i, goal: 0, difficulty: null, seconds: RULES.startSeconds, start: daily[i] };
 }

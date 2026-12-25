@@ -94,43 +94,131 @@ export function solveRetry(start: Board, rnd: Rnd, attempts = 6): Board | null {
   return null;
 }
 
-/** A digit that plain logic (naked or hidden single) settles in an unlocked box. */
-export function nextDeduction(board: Board, locked: ReadonlySet<number>): [cell: number, digit: number] | null {
-  const masks = board.map((d, i) => (d ? 0 : candidates(board, i)));
-  for (const i of CELLS) {
-    if (!board[i] && !locked.has(boxOf(i)) && bitCount(masks[i]) === 1) return [i, 32 - Math.clz32(masks[i])];
-  }
-  for (const u of UNITS) {
-    for (let d = 1; d < 10; d++) {
-      if (u.some((i) => board[i] === d)) continue;
-      const spots = u.filter((i) => (masks[i] >> (d - 1)) & 1);
-      if (spots.length === 1 && !locked.has(boxOf(spots[0]))) return [spots[0], d];
+/** Candidate masks for every empty cell, 0 for filled ones. */
+const masksOf = (board: Board) => board.map((d, i) => (d ? 0 : candidates(board, i)));
+function fill(board: Board, masks: number[], cell: number, digit: number): void {
+  board[cell] = digit;
+  masks[cell] = 0;
+  for (const p of PEERS[cell]) masks[p] &= ~(1 << (digit - 1));
+}
+const digitOf = (bit: number) => 32 - Math.clz32(bit);
+
+/** How a digit can be seen, from easy to hard. */
+export const LAST_CELL = 1; // the last empty cell of a row, column or box
+export const ONLY_IN_BOX = 2; // the one place for a digit in its box
+export const ONLY_IN_LINE = 3; // the one place for a digit in its row or column
+export const ONLY_DIGIT = 4; // every other digit is ruled out for the cell
+export type Move = [cell: number, digit: number, kind: number];
+
+/** Every digit that plain logic settles right now in the unlocked boxes, with the easiest way to see it. */
+export function moves(board: Board, locked: ReadonlySet<number>, masks = masksOf(board)): Move[] {
+  const kinds = Array<number>(81).fill(9);
+  const digits = Array<number>(81).fill(0);
+  const note = (cell: number, bit: number, kind: number) => {
+    if (kind < kinds[cell]) {
+      kinds[cell] = kind;
+      digits[cell] = digitOf(bit);
     }
+  };
+  UNITS.forEach((u, k) => {
+    let once = 0;
+    let twice = 0;
+    let empty = 0;
+    for (const i of u) {
+      if (board[i]) continue;
+      empty++;
+      twice |= once & masks[i];
+      once |= masks[i];
+    }
+    const single = once & ~twice;
+    if (!single) return;
+    const kind = empty === 1 ? LAST_CELL : k % 3 === 2 ? ONLY_IN_BOX : ONLY_IN_LINE;
+    for (const i of u) if (masks[i] & single) note(i, masks[i] & single, kind);
+  });
+  const found: Move[] = [];
+  for (const i of CELLS) {
+    if (locked.has(boxOf(i))) continue;
+    const m = masks[i];
+    if (m && !(m & (m - 1))) note(i, m, ONLY_DIGIT);
+    if (digits[i]) found.push([i, digits[i], kinds[i]]);
   }
-  return null;
+  return found;
 }
 
-/** Every digit that plain logic settles right now, for playing in a random order. */
-export function allDeductions(board: Board, locked: ReadonlySet<number>): [cell: number, digit: number][] {
-  const found = new Map<number, number>();
-  const masks = board.map((d, i) => (d ? 0 : candidates(board, i)));
-  for (const i of CELLS) if (!board[i] && !locked.has(boxOf(i)) && bitCount(masks[i]) === 1) found.set(i, 32 - Math.clz32(masks[i]));
-  for (const u of UNITS) {
-    for (let d = 1; d < 10; d++) {
-      const spots = u.filter((i) => (masks[i] >> (d - 1)) & 1);
-      if (spots.length === 1 && !locked.has(boxOf(spots[0])) && !u.some((i) => board[i] === d)) found.set(spots[0], d);
+const emptyIn = (board: Board, box: number) => BOX_CELLS[box].reduce((n, i) => n + (board[i] ? 0 : 1), 0);
+/** The easiest move, in the box closest to done. */
+function easiest(board: Board, options: Move[]): Move {
+  let best = options[0];
+  let left = emptyIn(board, boxOf(best[0]));
+  for (const m of options) {
+    if (m[2] > best[2]) continue;
+    const n = emptyIn(board, boxOf(m[0]));
+    if (m[2] < best[2] || n < left) {
+      best = m;
+      left = n;
     }
   }
-  return [...found];
+  return best;
+}
+/** The digit to give as a hint, or null when plain logic has nothing to offer. */
+export function nextDeduction(board: Board, locked: ReadonlySet<number>): Move | null {
+  const options = moves(board, locked);
+  return options.length ? easiest(board, options) : null;
 }
 
 /** Can plain logic complete some box from here? */
 export function canFinishBox(board: Board, locked: ReadonlySet<number>): boolean {
   const g = [...board];
+  const masks = masksOf(g);
+  const left = BOXES.map((b) => (locked.has(b) ? Infinity : emptyIn(g, b)));
+  if (left.includes(0)) return true;
+  const put = (cell: number, bit: number) => {
+    fill(g, masks, cell, digitOf(bit));
+    return --left[boxOf(cell)] === 0;
+  };
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const i of CELLS) {
+      const m = masks[i];
+      if (!m || m & (m - 1) || locked.has(boxOf(i))) continue;
+      if (put(i, m)) return true;
+      moved = true;
+    }
+    for (const u of UNITS) {
+      let once = 0;
+      let twice = 0;
+      for (const i of u) {
+        twice |= once & masks[i];
+        once |= masks[i];
+      }
+      const single = once & ~twice;
+      if (!single) continue;
+      for (const i of u) {
+        const bit = masks[i] & single;
+        if (!bit || bit & (bit - 1) || locked.has(boxOf(i))) continue;
+        if (put(i, bit)) return true;
+        moved = true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Rough seconds it takes to spot a digit of each kind when it is the only one on the board. */
+const SPOT = [0, 1.2, 3.5, 8, 10];
+/** An estimate of how long an average player needs to finish the next box. Infinity when plain logic can't. */
+export function effort(board: Board, locked: ReadonlySet<number>): number {
+  const g = [...board];
+  const masks = masksOf(g);
+  let seconds = 0;
   for (;;) {
-    if (BOX_CELLS.some((cells) => cells.every((i) => g[i]))) return true;
-    const next = nextDeduction(g, locked);
-    if (!next) return false;
-    g[next[0]] = next[1];
+    if (BOXES.some((b) => !locked.has(b) && !emptyIn(g, b))) return seconds;
+    const options = moves(g, locked, masks);
+    if (!options.length) return Infinity;
+    let rate = 0;
+    for (const m of options) rate += 1 / SPOT[m[2]];
+    seconds += 1.5 + Math.min(25, 2 / rate);
+    const [cell, digit] = easiest(g, options);
+    fill(g, masks, cell, digit);
   }
 }

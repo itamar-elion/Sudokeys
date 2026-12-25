@@ -18,8 +18,11 @@ What is in it:
 - **Daily challenge:** one board a day by the player's own calendar, the same for everyone, played by
   the rules of Endless with one counted attempt and no video help. A year of boards is stored, and then
   they start over.
-- **Endless:** collect as many keys as you can before time runs out. Each key adds 20 seconds, each
-  mistake costs 5. The ten best runs are kept in the browser.
+- **Endless:** collect as many keys as you can before time runs out. Boxes get harder with
+  every key up to the 18th, and a key adds less time as they do (18 seconds at first). A mistake costs 5
+  seconds, the next one 10, then 15, and every key takes
+  one step off again. The ten best runs are kept in the browser.
+- **First visit:** one marked box to finish on a practice board, which can be skipped.
 - **Hints:** three per game. After that, a rewarded video gives two more. When the endless clock runs
   out, a video gives one extra minute, once per game.
 - **Pro:** the screen is there (monthly, yearly, a free first week), but nothing can be bought yet.

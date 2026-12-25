@@ -4,48 +4,58 @@
  * Changing these files changes the levels people are in the middle of, so do it only on purpose.
  */
 import { writeFileSync } from 'node:fs';
-import { allDeductions, boardRnd } from '../src/engine';
+import { BOXES, BOX_CELLS, boardRnd, effort, moves } from '../src/engine';
 import { RULES, makeStart, place, startGame, type Setup } from '../src/game';
 
-const ORDERS = 12;
-const DAILY_KEYS = 40;
+const LEVEL_ORDERS = 10;
+const DAILY_ORDERS = 4;
+/** Far more than the clock allows. */
+const DAILY_KEYS = 30;
+const STARTS = 16;
 
-/** Digits a flawless player fills in to reach `keys`, or null if the game got stuck. */
-function play(setup: Setup, keys: number, order: number): number | null {
+/** Plays in a random order. False if the game ever got stuck. */
+function canPlay(setup: Setup, keys: number, order: number): boolean {
   const g = startGame(setup);
   const rnd = boardRnd(order, g.values, 1);
-  for (let digits = 1; ; digits++) {
-    const options = allDeductions(g.values, new Set(g.locked));
-    if (!options.length) return null;
-    const { kind } = place(g, ...options[Math.floor(rnd() * options.length)]);
-    if (kind === 'stuck' || kind === 'wrong') return null;
-    if (g.keys >= keys) return digits;
+  for (;;) {
+    const options = moves(g.values, new Set(g.locked));
+    if (!options.length) return false;
+    const [cell, digit] = options[Math.floor(rnd() * options.length)];
+    const { kind } = place(g, cell, digit);
+    if (kind === 'stuck' || kind === 'wrong') return false;
+    if (g.keys >= keys) return true;
   }
 }
-function digitsNeeded(setup: Setup, keys: number): number[] | null {
-  const all: number[] = [];
-  for (let order = 0; order < ORDERS; order++) {
-    const n = play(setup, keys, order);
-    if (n === null) return null;
-    all.push(n);
-  }
-  return all.sort((a, b) => a - b);
+const holds = (setup: Setup, keys: number, orders: number) =>
+  Array.from({ length: orders }, (_, order) => canPlay(setup, keys, order)).every(Boolean);
+
+const startEffort = (start: string) => {
+  const board = [...start].map(Number);
+  return effort(board, new Set(BOXES.filter((b) => BOX_CELLS[b].every((i) => !board[i]))));
+};
+/** Start boards from easy to hard. */
+function starts(seed: number, attempt: number): string[] {
+  return Array.from({ length: STARTS }, (_, k) => makeStart(3 + (k % 3), boardRnd(seed, [attempt, k])))
+    .map((start) => ({ start, e: startEffort(start) }))
+    .sort((a, b) => a.e - b.e)
+    .map((x) => x.start);
 }
+
+/** Harder from world to world, and inside each world too. A new world begins a little easier than the last one ended. */
+const curve = (world: number, step: number) => (world / 9) * 0.75 + (step / 19) * 0.25;
 
 let rejected = 0;
 const levels = [];
 for (let level = 1; level <= 200; level++) {
   const world = Math.floor((level - 1) / 20);
   const step = (level - 1) % 20;
-  const goal = Math.round(3 + world * 0.5 + step * 0.25);
-  const clues = Math.max(2, Math.round(6 - world * 0.3 - step * 0.06));
+  const difficulty = Number(curve(world, step).toFixed(2));
+  const goal = Math.round(3 + world * 0.4 + (step / 19) * 3);
   for (let attempt = 0; ; attempt++) {
-    const start = makeStart(Math.max(3, 5 - Math.floor(world / 3)), boardRnd(level, [attempt]));
-    const setup: Setup = { mode: 'level', level, day: '', seed: level, goal, clues, seconds: 0, start };
-    const digits = digitsNeeded(setup, goal);
-    if (!digits) { rejected++; continue; }
-    levels.push({ goal, clues, start });
-    if (step === 0 || step === 19) console.log({ level, goal, clues, digits: `${digits[0]}-${digits.at(-1)}` });
+    const start = starts(level, attempt)[Math.round(difficulty * (STARTS - 1))];
+    const setup: Setup = { mode: 'level', level, day: '', seed: level, goal, difficulty, seconds: 0, start };
+    if (!holds(setup, goal, LEVEL_ORDERS)) { rejected++; continue; }
+    levels.push({ goal, difficulty, start });
     break;
   }
 }
@@ -53,9 +63,9 @@ for (let level = 1; level <= 200; level++) {
 const daily: string[] = [];
 for (let i = 0; i < 366; i++) {
   for (let attempt = 0; ; attempt++) {
-    const start = makeStart(4, boardRnd(1_000_000 + i, [attempt]));
-    const setup: Setup = { mode: 'daily', level: 0, day: '', seed: 1_000_000 + i, goal: 0, clues: 0, seconds: RULES.startSeconds, start };
-    if (digitsNeeded(setup, DAILY_KEYS)) { daily.push(start); break; }
+    const start = starts(1_000_000 + i, attempt)[4];
+    const setup: Setup = { mode: 'daily', level: 0, day: '', seed: 1_000_000 + i, goal: 0, difficulty: null, seconds: RULES.startSeconds, start };
+    if (holds(setup, DAILY_KEYS, DAILY_ORDERS)) { daily.push(start); break; }
     rejected++;
   }
 }

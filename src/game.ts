@@ -1,6 +1,6 @@
 /** Rules of Sudokeys. Plain serialisable state; the UI owns the clock and all drawing. */
 import {
-  BOXES, BOX_CELLS, CELLS, PEERS, boardRnd, boxOf, canFinishBox, candidates, nextDeduction, shuffle, solve, solveRetry,
+  BOXES, BOX_CELLS, CELLS, PEERS, boardRnd, boxOf, canFinishBox, candidates, effort, nextDeduction, shuffle, solve, solveRetry,
   type Board, type Rnd,
 } from './engine';
 
@@ -9,12 +9,10 @@ export const RULES = {
   adHints: 2,
   /** Endless and the daily challenge. */
   startSeconds: 180,
-  keySeconds: 20,
-  mistakeSeconds: 5,
   adSeconds: 60,
 } as const;
 
-export type Mode = 'level' | 'daily' | 'endless';
+export type Mode = 'level' | 'daily' | 'endless' | 'guide';
 
 /** Where a game starts. Everything after it follows from the seed and the player's moves. */
 export interface Setup {
@@ -26,8 +24,8 @@ export interface Setup {
   seed: number;
   /** Keys that win the game, or 0 to play until the clock runs out. */
   goal: number;
-  /** Clues in a newly opened box, or 0 for fewer and fewer as the keys add up. */
-  clues: number;
+  /** How hard the boxes that open are, from 0 to 1. Null for harder and harder as the keys add up. */
+  difficulty: number | null;
   /** 0 for no clock. */
   seconds: number;
   /** 81 digits, 0 for empty. Locked boxes are entirely empty. */
@@ -44,10 +42,11 @@ export interface Game extends Setup {
   notes: Record<number, number[]>;
   /** What each box held when it was last finished, so that it comes back different. */
   lastDigits: Record<number, number[]>;
-  closedAt: Record<number, number>;
   keys: number;
   hints: number;
   mistakes: number;
+  /** Mistakes that still count against the next one. A key takes one off. */
+  streak: number;
   secondsLeft: number;
   /** Seconds of play so far, without pauses. -1 when it isn't known (a game from version 0.1). */
   elapsed: number;
@@ -59,17 +58,25 @@ export interface Game extends Setup {
 
 export type PlaceResult =
   | { kind: 'ignored' }
-  | { kind: 'wrong'; clash: boolean }
+  | { kind: 'wrong'; clash: boolean; penalty: number }
   | { kind: 'placed' }
   | { kind: 'key'; closed: number; opened: number }
   | { kind: 'won'; closed: number }
   | { kind: 'stuck'; closed: number };
 
 export const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes < 3 ? 2 : 1);
-export const endlessClues = (keys: number) => Math.max(2, 5 - Math.floor(keys / 4));
+/** Against the clock, boxes reach full difficulty at this many keys, and by then a key adds less time. */
+const RAMP_KEYS = 18;
+export const rampedDifficulty = (keys: number) => Math.min(1, keys / RAMP_KEYS);
+/** Seconds that the key with this number adds: 18 at first, 8 at full difficulty, then slowly less, so every run ends. */
+export const keySeconds = (key: number) =>
+  Math.max(3, Math.round(key <= RAMP_KEYS ? 18 - 10 * rampedDifficulty(key) : 8 - (key - RAMP_KEYS) / 6));
 
 /** The board's own random numbers. Drawn afresh for each move, so a reload changes nothing. */
 const rndOf = (g: Game) => boardRnd(g.seed, g.values, g.keys);
+
+/** Seconds a mistake costs: 5, then 10, 15 and so on. Every key takes one step off, so guessing doesn't pay. */
+export const mistakeSeconds = (streak: number) => 5 * streak;
 
 /** A start board with four locked boxes, on which some box can be finished. */
 export function makeStart(perBox: number, rnd: Rnd): string {
@@ -96,17 +103,36 @@ export function startGame(setup: Setup): Game {
   const solution = solveRetry(values, boardRnd(setup.seed, values), 50);
   if (!solution) throw new Error('This start board has no solution');
   return {
-    ...setup, values, solution, locked, mine: [], notes: {}, lastDigits: {}, closedAt: {},
-    keys: 0, hints: RULES.hints, mistakes: 0, secondsLeft: setup.seconds, elapsed: 0,
+    ...setup, values, solution, locked, mine: [], notes: {}, lastDigits: {},
+    keys: 0, hints: RULES.hints, mistakes: 0, streak: 0, secondsLeft: setup.seconds, elapsed: 0,
     started: false, extraTimeUsed: false, over: false,
   };
 }
 
 export function endlessSetup(rnd: Rnd = Math.random): Setup {
   return {
-    mode: 'endless', level: 0, day: '', seed: Math.floor(rnd() * 2 ** 31), goal: 0, clues: 0,
+    mode: 'endless', level: 0, day: '', seed: Math.floor(rnd() * 2 ** 31), goal: 0, difficulty: null,
     seconds: RULES.startSeconds, start: makeStart(4, rnd),
   };
+}
+
+/** A first board with a box that needs only two more digits. Returns that box too. */
+export function guideGame(from: Setup): { game: Game; box: number } {
+  const g = startGame({ ...from, mode: 'guide', level: 0, goal: 0, seconds: 0 });
+  const locked = new Set(g.locked);
+  const v = [...g.values];
+  const order: number[] = [];
+  let box = -1;
+  while (box < 0) {
+    const [cell, digit] = nextDeduction(v, locked)!;
+    v[cell] = digit;
+    order.push(cell);
+    if (BOX_CELLS[boxOf(cell)].every((i) => v[i])) box = boxOf(cell);
+  }
+  // Fill in everything up to the last two digits.
+  for (const cell of order.slice(0, -2)) g.values[cell] = v[cell];
+  g.solution = solveRetry(g.values, rndOf(g), 50)!;
+  return { game: g, box };
 }
 
 const canPlay = (g: Game, cell: number) => !g.over && !g.locked.includes(boxOf(cell)) && !g.values[cell];
@@ -132,8 +158,10 @@ export function place(g: Game, cell: number, digit: number): PlaceResult {
     }
     if (!other) {
       g.mistakes++;
-      if (g.seconds) g.secondsLeft -= RULES.mistakeSeconds;
-      return { kind: 'wrong', clash: PEERS[cell].some((p) => g.values[p] === digit) };
+      g.streak++;
+      const penalty = g.seconds ? mistakeSeconds(g.streak) : 0;
+      g.secondsLeft -= penalty;
+      return { kind: 'wrong', clash: PEERS[cell].some((p) => g.values[p] === digit), penalty };
     }
     g.solution = other;
   }
@@ -146,7 +174,8 @@ export function place(g: Game, cell: number, digit: number): PlaceResult {
   if (!BOX_CELLS[box].every((i) => g.values[i])) return { kind: 'placed' };
 
   g.keys++;
-  if (!g.goal) g.secondsLeft += RULES.keySeconds;
+  g.streak = Math.max(0, g.streak - 1);
+  if (!g.goal) g.secondsLeft += keySeconds(g.keys);
   if (g.goal && g.keys >= g.goal) {
     g.over = true;
     return { kind: 'won', closed: box };
@@ -168,18 +197,23 @@ export function useHint(g: Game): { cell: number; digit: number; result: PlaceRe
   return { cell: next[0], digit: next[1], result: place(g, next[0], next[1]) };
 }
 
+/** How many different ways of opening each locked box are weighed. */
+const TRIES = 4;
+/** A box that comes back with fewer changed digits than this feels like the same box. */
+const CHANGED = 3;
+
 /**
  * Locks the finished box and opens another with new digits.
  *
  * The digits of a box are fully fixed by the other eight, so a box can only come back different
- * while some locked (still unseen) box in its row or column is free to change with it. Hence the
- * preference for boxes that have a locked neighbour in both.
+ * while some locked (still unseen) box in its row or column is free to change with it. So every locked
+ * box is tried with several solutions, each with as few clues as still let some box be finished, and
+ * the opening that asks for the wanted effort is taken.
  */
 function swapBox(g: Game, finished: number): number | null {
   const rnd = rndOf(g);
   const board = [...g.values];
   g.lastDigits[finished] = BOX_CELLS[finished].map((i) => g.values[i]);
-  g.closedAt[finished] = g.keys;
   for (const i of BOX_CELLS[finished]) {
     board[i] = 0;
     delete g.notes[i];
@@ -187,40 +221,40 @@ function swapBox(g: Game, finished: number): number | null {
   const hidden = new Set([...g.locked, finished]);
   const visible = g.solution.map((d, i) => (hidden.has(boxOf(i)) ? 0 : d));
 
-  const rank = new Map(
-    g.locked.map((b) => {
-      const rest = [...hidden].filter((x) => x !== b);
-      const row = rest.some((x) => Math.floor(x / 3) === Math.floor(b / 3));
-      const col = rest.some((x) => x % 3 === b % 3);
-      const waited = g.keys - (g.closedAt[b] ?? -3);
-      return [b, (row ? 5 : 0) + (col ? 5 : 0) + waited + rnd() * 3];
-    }),
-  );
-
-  for (const box of [...g.locked].sort((a, b) => rank.get(b)! - rank.get(a)!)) {
+  interface Opening { box: number; values: Board; solution: Board; locked: Set<number>; effort: number; fresh: boolean }
+  const openings: Opening[] = [];
+  for (const box of [...g.locked].sort((a, b) => a - b)) {
     const cells = BOX_CELLS[box];
     const locked = new Set(hidden);
     locked.delete(box);
     const last = g.lastDigits[box];
-    const changed = (s: Board) => (last ? cells.filter((i, k) => s[i] !== last[k]).length : 9);
-    const options = Array.from({ length: 8 }, () => solve(visible, rnd))
-      .filter((s): s is Board => s !== null)
-      .sort((a, b) => changed(b) - changed(a))
-      .slice(0, 3);
-    for (let clues = g.clues || endlessClues(g.keys); clues < 9; clues++) {
-      for (const solution of options) {
-        for (let k = 0; k < 4; k++) {
-          const values = [...board];
-          for (const i of shuffle(cells, rnd).slice(0, clues)) values[i] = solution[i];
-          if (!canFinishBox(values, locked)) continue;
-          g.values = values;
-          g.solution = solution;
-          g.locked = [...locked];
-          g.mine = g.mine.filter((i) => boxOf(i) !== finished && boxOf(i) !== box);
-          return box;
-        }
+    for (let k = 0; k < TRIES; k++) {
+      const solution = solve(visible, rnd);
+      if (!solution) continue;
+      const values = [...board];
+      for (const i of cells) values[i] = solution[i];
+      let clues = 9;
+      for (const i of shuffle(cells, rnd)) {
+        if (clues <= 2) break;
+        values[i] = 0;
+        // With every cell filled the box would count as finished, so that never passes for an answer.
+        if (canFinishBox(values, locked)) clues--;
+        else values[i] = solution[i];
       }
+      if (clues === 9) continue;
+      openings.push({
+        box, values, solution, locked, effort: effort(values, locked),
+        fresh: !last || cells.filter((i, n) => solution[i] !== last[n]).length >= CHANGED,
+      });
     }
   }
-  return null;
+  if (!openings.length) return null;
+  const fresh = openings.filter((o) => o.fresh);
+  const pool = (fresh.length ? fresh : openings).sort((a, b) => a.effort - b.effort);
+  const pick = pool[Math.round((g.difficulty ?? rampedDifficulty(g.keys)) * (pool.length - 1))];
+  g.values = pick.values;
+  g.solution = pick.solution;
+  g.locked = [...pick.locked];
+  g.mine = g.mine.filter((i) => boxOf(i) !== finished && boxOf(i) !== pick.box);
+  return pick.box;
 }

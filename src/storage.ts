@@ -1,5 +1,5 @@
 /** What this browser remembers. */
-import { endlessClues, type Game, type Mode } from './game';
+import type { Game, Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
 
@@ -44,18 +44,18 @@ export const saveProgress = (p: Progress) => write('progress', p);
 /** A game saved by version 0.1 has no seed or goal of its own. It is finished under the rules it was started with. */
 export function upgradeGame(g: (Partial<Game> & Pick<Game, 'values' | 'level' | 'keys'>) | null): Game | null {
   if (!g || g.values?.length !== 81 || g.over) return null;
-  if (g.mode) return g as Game;
+  if (g.mode) return { streak: 0, ...g } as Game;
   return {
     ...(g as Game),
     mode: g.level ? 'level' : 'endless', day: '', seed: 1, start: '',
     goal: g.level ? 3 + Math.floor((g.level - 1) / 2) : 0,
-    clues: g.level ? endlessClues(0) : 0,
+    difficulty: g.level ? 0.1 : null,
     seconds: g.level ? 0 : 180,
-    elapsed: -1,
+    elapsed: -1, streak: 0,
   };
 }
 /** Each kind of game has a place of its own, so that playing another kind doesn't lose it. */
-const SLOTS: Record<Mode, string> = { endless: 'game', daily: 'game-daily', level: 'game-level' };
+const SLOTS: Record<Exclude<Mode, 'guide'>, string> = { endless: 'game', daily: 'game-daily', level: 'game-level' };
 /** Version 0.1 kept every kind in the one place that is Endless's now. */
 export function moveOldLevel(): void {
   const g = upgradeGame(read<Game | null>(SLOTS.endless, null));
@@ -63,12 +63,18 @@ export function moveOldLevel(): void {
   write(SLOTS.level, g);
   write(SLOTS.endless, null);
 }
-export const savedGame = (mode: Mode) => upgradeGame(read<Game | null>(SLOTS[mode], null));
+export const savedGame = (mode: Exclude<Mode, 'guide'>) => upgradeGame(read<Game | null>(SLOTS[mode], null));
 export function saveGame(g: Game): void {
+  if (g.mode === 'guide') return;
   write(SLOTS[g.mode], g.over ? null : g);
   write('last', g.mode);
 }
-export const lastMode = () => read<Mode>('last', 'level');
+export const lastMode = () => read<Exclude<Mode, 'guide'>>('last', 'level');
+
+/** Someone who has never played here gets the short guide, once. */
+export const needsGuide = () =>
+  !read('guided', false) && !['stars', 'progress', 'runs', 'daily', ...Object.values(SLOTS)].some((k) => read<unknown>(k, null));
+export const guideSeen = () => write('guided', true);
 
 export const dailyResults = () => read<Record<string, DailyResult>>('daily', {});
 export function saveDaily(day: string, result: DailyResult): void {

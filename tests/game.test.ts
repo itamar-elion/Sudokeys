@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOX_CELLS, CELLS, PEERS, UNITS, allDeductions, boardRnd, boxOf, candidates, solveRetry, type Board, type Rnd } from '../src/engine';
-import { RULES, endlessSetup, place, starsFor, startGame, useHint, type Game } from '../src/game';
+import { BOX_CELLS, CELLS, PEERS, UNITS, moves, boardRnd, boxOf, candidates, solveRetry, type Board, type Rnd } from '../src/engine';
+import { RULES, endlessSetup, guideGame, keySeconds, place, starsFor, startGame, useHint, type Game } from '../src/game';
 import { DAILIES, LEVELS, WORLDS, dailyIndex, dailySetup, levelSetup, localDay } from '../src/levels';
 import { insertRun, upgradeGame, upgradeProgress } from '../src/storage';
 
@@ -24,8 +24,9 @@ describe('engine', () => {
 
 /** Plays legal digits in a random order. */
 function playOne(g: Game, rnd: Rnd) {
-  const options = allDeductions(g.values, new Set(g.locked));
-  return place(g, ...options[Math.floor(rnd() * options.length)]);
+  const options = moves(g.values, new Set(g.locked));
+  const [cell, digit] = options[Math.floor(rnd() * options.length)];
+  return place(g, cell, digit);
 }
 
 describe('levels', () => {
@@ -51,11 +52,11 @@ describe('levels', () => {
     let copy = b;
     const rnd = seeded(9);
     while (!a.over) {
-      const options = allDeductions(a.values, new Set(a.locked));
-      const move = options[Math.floor(rnd() * options.length)];
-      place(a, ...move);
+      const options = moves(a.values, new Set(a.locked));
+      const [cell, digit] = options[Math.floor(rnd() * options.length)];
+      place(a, cell, digit);
       copy = JSON.parse(JSON.stringify(copy)) as Game;
-      place(copy, ...move);
+      place(copy, cell, digit);
       expect(copy).toEqual(JSON.parse(JSON.stringify(a)));
     }
   });
@@ -109,7 +110,7 @@ describe('endless', () => {
     const rnd = seeded(3);
     const g = startGame(endlessSetup(rnd));
     while (!g.keys) { g.hints = 1; useHint(g); }
-    expect(g.secondsLeft).toBe(RULES.startSeconds + RULES.keySeconds);
+    expect(g.secondsLeft).toBe(RULES.startSeconds + keySeconds(1));
   });
 });
 
@@ -120,10 +121,21 @@ describe('placing digits', () => {
     const g = startGame(endlessSetup(seeded(1)));
     const cell = emptyCell(g);
     const digit = g.values[PEERS[cell].find((p) => g.values[p])!];
-    expect(place(g, cell, digit)).toEqual({ kind: 'wrong', clash: true });
+    expect(place(g, cell, digit)).toEqual({ kind: 'wrong', clash: true, penalty: 5 });
     expect(g.values[cell]).toBe(0);
     expect(g.mistakes).toBe(1);
-    expect(g.secondsLeft).toBe(RULES.startSeconds - RULES.mistakeSeconds);
+    expect(g.secondsLeft).toBe(RULES.startSeconds - 5);
+    // Guessing on costs more and more. A key takes one step off.
+    expect(place(g, cell, digit)).toMatchObject({ penalty: 10 });
+    expect(place(g, cell, digit)).toMatchObject({ penalty: 15 });
+    while (g.keys < 3) { g.hints = 1; useHint(g); }
+    const next = emptyCell(g);
+    expect(place(g, next, g.values[PEERS[next].find((p) => g.values[p])!])).toMatchObject({ penalty: 5 });
+  });
+  it('costs nothing in a level but stars', () => {
+    const g = startGame(levelSetup(1));
+    const cell = emptyCell(g);
+    expect(place(g, cell, g.values[PEERS[cell].find((p) => g.values[p])!])).toMatchObject({ penalty: 0 });
   });
   it('accepts any digit that still leaves a solvable board', () => {
     let accepted = 0;
@@ -157,8 +169,22 @@ it('keeps the ten best runs, best first', () => {
 
 it('carries on games and stars from version 0.1', () => {
   const values = Array(81).fill(0);
-  expect(upgradeGame({ level: 5, keys: 2, values })).toMatchObject({ mode: 'level', goal: 5, clues: 5, seconds: 0 });
+  expect(upgradeGame({ level: 5, keys: 2, values })).toMatchObject({ mode: 'level', goal: 5, difficulty: 0.1, seconds: 0 });
   expect(upgradeGame({ level: 0, keys: 2, values })).toMatchObject({ mode: 'endless', goal: 0, seconds: 180 });
   const stars = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, 2]));
   expect(upgradeProgress(null, stars, 77)).toEqual({ stars, times: {}, finishedAt: { 1: 77 }, opened: [] });
+});
+
+it('starts the guide two digits away from a key, and lets the game go on after it', () => {
+  const { game, box } = guideGame(levelSetup(1));
+  expect(BOX_CELLS[box].filter((i) => !game.values[i])).toHaveLength(2);
+  game.hints = 2;
+  useHint(game);
+  expect(useHint(game)?.result).toMatchObject({ kind: 'key', closed: box });
+});
+
+it('makes keys worth less and less time, but never nothing', () => {
+  const all = Array.from({ length: 200 }, (_, k) => keySeconds(k + 1));
+  expect(all[0]).toBeLessThanOrEqual(18);
+  expect(all.every((s, i) => s >= 3 && (!i || s <= all[i - 1]))).toBe(true);
 });

@@ -3,13 +3,13 @@ import './style.css';
 import { demoAds } from './ads';
 import { pickEdition } from './edition';
 import { BOXES, BOX_CELLS, CELLS, PEERS, boxOf } from './engine';
-import { RULES, endlessSetup, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
+import { RULES, endlessSetup, guideGame, keySeconds, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
 import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelGoal, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
-import { addRun, bestKeys, dailyResults, lastMode, moveOldLevel, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
+import { addRun, bestKeys, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -21,8 +21,12 @@ const store = noStore;
 let game: Game; // set once the page starts, at the bottom of this file
 let selected = -1;
 let notesOn = false;
-/** An animation is running. */
+/** The last moments of a won level. */
 let busy = false;
+/** While a key flies, the box it came from and the one it opens stay as they were. The rest can be played. */
+let flight: { closed: number; opened: number; end: () => void } | null = null;
+/** The box that the first-time guide points at. */
+let target = -1;
 const panelOpen = () => !$('panel').hidden;
 /** Whether a video can give more hints or time in this game. */
 const videoHelps = () => inApp && game.mode !== 'daily';
@@ -50,15 +54,25 @@ function drawStats(): void {
   $('l3').textContent = t(game.mode === 'endless' ? 'best' : 'mistakes');
   $('hint').textContent = game.hints > 0 || !videoHelps() ? t('hint', { n: game.hints }) : t('moreHints');
   $('notes').textContent = t('notes');
-  $('pause').textContent = t('pause');
+  $('pause').textContent = t(game.mode === 'guide' ? 'skip' : 'pause');
+  document.body.classList.toggle('guide', game.mode === 'guide');
   $('menu').textContent = t('menu');
 }
 
 function draw(): void {
   drawStats();
   const digit = selected >= 0 ? game.values[selected] : 0;
-  for (const b of BOXES) $('b' + b).classList.toggle('open', !game.locked.includes(b));
+  const inFlight = (b: number) => flight?.closed === b || flight?.opened === b;
+  for (const b of BOXES) {
+    if (!inFlight(b)) $('b' + b).classList.toggle('open', !game.locked.includes(b));
+    $('b' + b).classList.toggle('target', b === target);
+  }
+  // A digit that every open box already has is not needed for now.
+  $('pad').querySelectorAll('button').forEach((e, k) => {
+    e.classList.toggle('spare', BOXES.every((b) => game.locked.includes(b) || BOX_CELLS[b].some((i) => game.values[i] === k + 1)));
+  });
   for (const i of CELLS) {
+    if (inFlight(boxOf(i))) continue;
     const e = $('c' + i) as HTMLButtonElement;
     const locked = game.locked.includes(boxOf(i));
     const d = game.values[i];
@@ -107,7 +121,7 @@ function showMenu(): void {
     ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
     [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), showScores],
     ...(inApp ? [[t('pro'), showPro] as Action] : []),
-    [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); intro(); draw(); showMenu(); }],
+    [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); intro(); draw(); showMenu(); }],
   ];
   if (!game.over) actions.push([t('resume'), closePanel]);
   panel('Sudokeys', t('about'), actions);
@@ -226,12 +240,13 @@ function showScores(): void {
 
 // ---------- play ----------
 const intro = () => say(
-  game.mode === 'level' ? t('introLevel', { n: game.goal }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless'),
+  game.mode === 'guide' ? t('guideFill') : game.mode === 'level' ? t('introLevel', { n: game.goal }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless'),
 );
 
 function play(g: Game): void {
   // Every kind of game waits in its own place.
   if (game) saveGame(game);
+  flight?.end();
   game = g;
   selected = -1;
   closePanel();
@@ -240,12 +255,36 @@ function play(g: Game): void {
   draw();
 }
 const start = (setup: Setup) => play(startGame(setup));
-/** Goes back to an unfinished run, or starts one. */
+/** Goes back to an unfinished run or ends it for a new one. Without one, starts. */
 function playEndless(): void {
-  if (game.mode === 'endless' && !game.over) return closePanel();
-  const saved = savedGame('endless');
-  if (saved) resumeGame(saved);
-  else start(endlessSetup());
+  const run = game.mode === 'endless' && !game.over ? game : savedGame('endless');
+  if (!run) return start(endlessSetup());
+  const resume = () => { if (run === game) closePanel(); else play(run); };
+  if (!run.started) return resume();
+  panel(t('runOpen'), t('collected', { n: run.keys }), [
+    [t('resume'), resume, true], [t('newRun'), () => { closeRun(run); start(endlessSetup()); }], [t('menu'), showMenu],
+  ]);
+}
+/** Ends an endless run, with its keys counted. */
+function closeRun(run: Game): void {
+  run.over = true;
+  addRun(run.keys);
+  saveGame(run);
+}
+
+/** The first time, and from the menu: one box to finish, on a board that doesn't count. */
+let afterGuide: () => void = showMenu;
+function startGuide(): void {
+  const before = game;
+  afterGuide = before && !before.over ? () => resumeGame(before) : home;
+  const guide = guideGame(levelSetup(1));
+  target = guide.box;
+  play(guide.game);
+}
+function endGuide(): void {
+  target = -1;
+  guideSeen();
+  afterGuide();
 }
 function resumeGame(g: Game): void {
   if (g !== game) play(g);
@@ -271,8 +310,8 @@ function endRun(): void {
     if (keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: keys }), true));
     return panel(t('dailyOver'), `${collected}. ${t('dailyNext')}`, actions);
   }
-  addRun(keys);
-  panel(t(isBest ? 'newBest' : 'timeUp'), collected, [
+  closeRun(game);
+  panel(t(isBest ? 'newBest' : game.secondsLeft > 0 ? 'runOver' : 'timeUp'), collected, [
     [t('newGame'), () => start(endlessSetup()), true],
     ...(keys ? [shareAction(t('shareEndless', { n: keys }))] : []),
     [t('scores'), showScores], [t('menu'), showMenu],
@@ -305,27 +344,36 @@ function showWin(previousBest: number | undefined): void {
   panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), actions, row);
 }
 
-async function flyKey(from: number, to: number): Promise<void> {
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+/** The key flies from the finished box to the one it opens. Meanwhile the rest of the board can be played. */
+function flyKey(closed: number, opened: number): void {
   // The key is 15% of the board wide, so one board width is 666% of the key.
   const at = (b: number) => `translate(${(((b % 3) * 2 + 1) / 6) * 666 - 50}%,${((Math.floor(b / 3) * 2 + 1) / 6) * 666 - 50}%)`;
-  await wait(250);
-  const flight = $('key').animate(
+  const key = $('key').animate(
     [
-      { transform: `${at(from)} scale(.4)`, opacity: 1 },
-      { transform: `${at(from)} scale(1.3)`, opacity: 1, offset: 0.3 },
-      { transform: `${at(to)} scale(1)`, opacity: 1, offset: 0.85 },
-      { transform: `${at(to)} rotate(90deg)`, opacity: 1 },
+      { transform: `${at(closed)} scale(.4)`, opacity: 1 },
+      { transform: `${at(closed)} scale(1.3)`, opacity: 1, offset: 0.3 },
+      { transform: `${at(opened)} scale(1)`, opacity: 1, offset: 0.85 },
+      { transform: `${at(opened)} rotate(90deg)`, opacity: 1 },
     ],
-    { duration: 750, easing: 'ease-in-out' },
+    { duration: 800, easing: 'ease-in-out' },
   );
-  await Promise.race([flight.finished, wait(900)]);
+  const landing = setTimeout(() => flight?.end(), 820);
+  flight = {
+    closed, opened,
+    end: () => {
+      clearTimeout(landing);
+      key.cancel();
+      flight = null;
+      $('b' + closed).classList.remove('done');
+      draw();
+    },
+  };
 }
 
 async function show(result: PlaceResult, cell: number, digit: number): Promise<void> {
   if (result.kind === 'ignored') return;
   if (result.kind === 'wrong') {
-    say(t(result.clash ? 'clash' : 'unfit', { d: digit }) + (!game.seconds ? '' : t('penalty', { n: RULES.mistakeSeconds })));
+    say(t(result.clash ? 'clash' : 'unfit', { d: digit }) + (!result.penalty ? '' : t('penalty', { n: result.penalty })));
     const e = $('c' + cell);
     e.classList.remove('wrong');
     void e.offsetWidth; // restarts the shake
@@ -340,7 +388,6 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
     return;
   }
   // The state has already moved on, so the finished box is completed on screen by hand.
-  busy = true;
   const previousBest = progress().times[game.level];
   const box = $('b' + result.closed);
   const last = $('c' + cell);
@@ -349,18 +396,29 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   drawStats();
   if (result.kind === 'key') {
     saveGame(game);
-    say(game.goal ? t('key') : t('keyTime', { n: RULES.keySeconds }));
-    await flyKey(result.closed, result.opened);
-  } else {
-    saveGame(game);
-    if (result.kind === 'won') {
-      saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
-      say(t('lastKey'));
-      await wait(700);
-      if (!store.isPro()) await ads.afterLevel(game.level);
-    } else if (game.mode === 'endless') addRun(game.keys);
-    else if (game.mode === 'daily') saveDaily(game.day, game);
+    say(game.seconds ? t('keyTime', { n: keySeconds(game.keys) }) : t('key'));
+    if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) flyKey(result.closed, result.opened);
+    else box.classList.remove('done');
+    if (game.mode === 'guide') {
+      target = -1;
+      busy = true;
+      draw();
+      await wait(1100);
+      busy = false;
+      return panel(t('guideDone'), t('guideRules'), [[t('letsPlay'), endGuide, true]]);
+    }
+    return draw();
   }
+  busy = true;
+  saveGame(game);
+  if (result.kind === 'won') {
+    saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
+    say(t('lastKey'));
+    await wait(700);
+    if (!store.isPro()) await ads.afterLevel(game.level);
+  } else if (game.mode === 'endless') addRun(game.keys);
+  else if (game.mode === 'daily') saveDaily(game.day, game);
   if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
   box.classList.remove('done');
   busy = false;
@@ -383,12 +441,15 @@ function enter(digit: number): void {
     return draw();
   }
   const cell = selected;
+  // A second key takes over from the first one's flight.
+  if (BOX_CELLS[boxOf(cell)].filter((i) => !game.values[i]).length === 1) flight?.end();
   void show(place(game, cell, digit), cell, digit);
 }
 
 function hint(): void {
   if (blocked()) return;
   if (game.hints < 1) return videoHelps() ? offer('hints') : void say(t('noHintsLeft'));
+  flight?.end();
   const h = useHint(game);
   if (!h) return void say(t('noHint'));
   selected = h.cell;
@@ -436,12 +497,35 @@ function offer(reward: 'hints' | 'time'): void {
   ]);
 }
 
+/** Where the game opens. */
+function home(): void {
+  if (inApp) {
+    // Back to what was being played. A board that was only looked at doesn't count.
+    const last = savedGame(lastMode());
+    const unfinished = last?.started ? last : savedGame('level');
+    const next = nextLevel(progress(), Date.now(), store.isPro());
+    if (unfinished) resumeGame(unfinished);
+    else {
+      start(levelSetup(next ?? 1));
+      // Everything open has been won: the next world is still on its way.
+      if (!next) showWorld();
+    }
+  } else {
+    // The daily challenge opens the site. Once it is done, a run of Endless waits behind the result.
+    if (dailyResults()[localDay()]) play(savedGame('endless') ?? startGame(endlessSetup()));
+    showDaily();
+  }
+}
+
 // ---------- input ----------
 $('board').onclick = (e) => {
   const cell = (e.target as Element).closest<HTMLElement>('.cell');
-  if (!cell || blocked()) return;
+  if (!cell || blocked() || game.locked.includes(boxOf(Number(cell.dataset.cell)))) return;
+  // Tapping the box that the key is opening opens it at once.
+  if (flight?.opened === boxOf(Number(cell.dataset.cell))) flight.end();
   selected = Number(cell.dataset.cell);
   draw();
+  if (game.mode === 'guide' && !game.values[selected]) say(t('guidePick'));
 };
 $('pad').onclick = (e) => {
   const b = (e.target as Element).closest<HTMLElement>('button');
@@ -450,10 +534,18 @@ $('pad').onclick = (e) => {
 const toggleNotes = () => { notesOn = !notesOn; draw(); };
 $('notes').onclick = toggleNotes;
 $('hint').onclick = hint;
-const pause = () => panel(t('paused'), '', [[t('resume'), closePanel, true], [t('menu'), showMenu]]);
-$('pause').onclick = () => { if (!blocked()) pause(); };
+const pause = () => panel(t('paused'), '', [
+  [t('resume'), closePanel, true],
+  ...(game.mode === 'endless' && game.started ? [[t('endRun'), endRun] as Action] : []),
+  [t('menu'), showMenu],
+]);
+$('pause').onclick = () => {
+  if (blocked()) return;
+  if (game.mode === 'guide') endGuide();
+  else pause();
+};
 // An open panel has its own way out, and must not be skipped (the video, the end of a run).
-$('menu').onclick = () => { if (!busy && !panelOpen()) showMenu(); };
+$('menu').onclick = () => { if (!busy && !panelOpen() && game.mode !== 'guide') showMenu(); };
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || blocked()) return;
@@ -479,7 +571,7 @@ setInterval(() => {
   const now = performance.now();
   const passed = Math.min(1, (now - lastTick) / 1000);
   lastTick = now;
-  if (blocked() || document.hidden) return;
+  if (blocked() || document.hidden || game.mode === 'guide') return;
   if (!game.seconds) {
     // No pressure while playing: the time only shows once the level is won. It counts from the first cell picked.
     if (game.elapsed > 0 || (game.elapsed === 0 && selected >= 0)) game.elapsed += passed;
@@ -500,19 +592,5 @@ addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game)
 initLang();
 closeOldDaily();
 moveOldLevel();
-if (inApp) {
-  // Back to what was being played. A board that was only looked at doesn't count.
-  const last = savedGame(lastMode());
-  const unfinished = last?.started ? last : savedGame('level');
-  const next = nextLevel(progress(), Date.now(), store.isPro());
-  if (unfinished) resumeGame(unfinished);
-  else {
-    start(levelSetup(next ?? 1));
-    // Everything open has been won: the next world is still on its way.
-    if (!next) showWorld();
-  }
-} else {
-  // The daily challenge opens the site. Once it is done, a run of Endless waits behind the result.
-  if (dailyResults()[localDay()]) play(savedGame('endless') ?? startGame(endlessSetup()));
-  showDaily();
-}
+if (needsGuide()) startGuide();
+else home();
