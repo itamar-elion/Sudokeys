@@ -98,3 +98,85 @@ h1{font-size:20px}
 @media(orientation:landscape) and (max-height:520px){.guide-end .panel{inset:80px auto auto;inset-inline-start:calc(100% + 24px);width:min(420px,100vw - 100dvh - 40px)}}
 .phone{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .panel button.link{border:0;padding:0;min-height:0;background:none;color:var(--mine);font-size:14px;text-decoration:underline}
+/* Combo: the multiplier, the time left to keep it, and the XP of this game. App only. */
+#combo{display:grid;grid-template-columns:52px 1fr minmax(64px,auto);align-items:center;gap:8px;width:100%;max-width:520px;height:24px;--heat:var(--door2);font-weight:700;font-variant-numeric:tabular-nums}
+#combo b{color:#fff;background:var(--heat);border-radius:7px;text-align:center;font-size:15px;line-height:24px;transition:background .3s}
+#combo .progress i{background:var(--heat);transition:width .2s linear}
+#combo span{font-size:14px;text-align:end}
+#combo.idle{opacity:.35}
+#combo.idle b{background:var(--frame)}
+.step2{--heat:#0a7c4a!important}
+.step3{--heat:#a86200!important}
+.step4{--heat:#c8421a!important}
+.step5{--heat:#b3124f!important}
+#combo:not([hidden])~#wrap{--w:min(100%,520px,max(270px,100dvh - 322px))}
+.guide #combo{display:none}
+@media(max-width:379px) and (orientation:portrait){#combo:not([hidden])~#wrap{--w:min(100%,max(244px,100dvh - 338px))}}
+#pop{--heat:var(--door2);position:absolute;z-index:1;opacity:0;pointer-events:none;white-space:nowrap;padding:2px 10px;border-radius:9px;background:var(--heat);color:#fff;font-size:22px}
+.gold{width:34px;height:34px;flex:none}
+.xp{display:grid;gap:6px;justify-items:center;margin-block:4px 12px}
+.xp .gained{font-size:34px;line-height:1;color:var(--mine)}
+.xp .near{font-size:18px;font-weight:700}
+.xp .fill{display:flex;align-items:center;gap:8px;width:100%}
+.xp .fill .progress{flex:1;height:14px;border-radius:7px}
+.xp .fill i{background:#ffb400;transition:width .7s ease-out}
+.xp .made .gold{animation:made .7s}
+@keyframes made{40%{transform:scale(1.7) rotate(-20deg)}}
+/* The board of skins, drawn as the game's own board. */
+.skins{direction:ltr;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;border-radius:10px;overflow:hidden;background:var(--frame)}
+.panel .skins .tile{position:relative;overflow:hidden;min-height:0;height:88px;padding:0 0 22px;border:0;border-radius:0;background:var(--cell);display:block}
+.tile .sample{display:grid;grid-template-columns:repeat(3,1fr);height:100%}
+.tile .cell,.trial .cell{font-size:20px}
+.tile .name{position:absolute;inset:auto 0 0;z-index:1;font-size:13px;line-height:22px;color:var(--ink);background:var(--bg)}
+.tile .door{bottom:22px;color:var(--frame)}
+.tile.using{box-shadow:inset 0 0 0 4px var(--door);z-index:1}
+.tile.using .name{background:var(--door2);color:#fff}
+.tile.reach .door{color:var(--door);animation:reach 1.3s infinite}
+@keyframes reach{50%{color:#c98a00}}
+.tile .gold{position:absolute;z-index:2;left:calc(50% - 22px);top:12px;width:44px;height:44px;animation:turn .8s both}
+@keyframes turn{0%{transform:translateY(120px) scale(1.6)}70%{transform:none}100%{transform:rotate(90deg);opacity:0}}
+.tile.opening .door{animation:none;transition-delay:.8s;transform:scaleX(0)}
+.trial{direction:ltr;display:grid;grid-template-columns:repeat(3,64px);grid-auto-rows:64px;gap:1px;justify-content:center;background:none}
+.trial .cell{border:1px solid var(--line);font-size:26px}
+/* Skins. They change how digits look and nothing else. */
+@font-face{font-family:'Sudokeys Hand';src:url(./fonts/hand.woff2) format('woff2')}
+@font-face{font-family:'Sudokeys Pixel';src:url(./fonts/pixel.woff2) format('woff2')}
+.dots{width:62%;height:62%;fill:currentColor}
+#pad .dots{height:30px;width:30px;display:block;margin:auto}
+.skin-hand .cell,#pad.skin-hand button{font-family:'Sudokeys Hand','Rubik Variable',cursive;font-size:clamp(24px,7.4vw,38px)}
+.skin-pixel .cell,#pad.skin-pixel button{font-family:'Sudokeys Pixel',monospace;font-size:clamp(14px,4.2vw,22px)}
+.skin-roman .cell,#pad.skin-roman button{font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:clamp(12px,3.7vw,19px);letter-spacing:-.04em}
+.tile.skin-hand .cell{font-size:30px}
+.tile.skin-pixel .cell,.tile.skin-roman .cell{font-size:15px}
+#board .cell small{letter-spacing:0;font-size:clamp(9px,2.3vw,13px)}
+.skin-rainbow .cell.mine{font-weight:400}
+.skin-rainbow .cell{font-weight:700}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d1{color:light-dark(#c4162e,#ff8c98)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d2{color:light-dark(#b34700,#ffab6b)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d3{color:light-dark(#806000,#f2cf4a)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d4{color:light-dark(#2f7514,#9be07a)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d5{color:light-dark(#00756b,#5fe0cf)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d6{color:light-dark(#006bb0,#7cc6ff)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d7{color:light-dark(#4a48c9,#aeb0ff)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d8{color:light-dark(#8b2fb0,#dd9cff)}
+:is(#board,#pad,.tile,.trial).skin-rainbow .d9{color:light-dark(#b01470,#ff93cd)}
+.skin-pastel .cell{--cell:light-dark(#fde4ea,#46303a)}
+.skin-pastel .box:nth-child(2) .cell{--cell:light-dark(#fff0d6,#463a28)}
+.skin-pastel .box:nth-child(3) .cell{--cell:light-dark(#e2f3dc,#2c4230)}
+.skin-pastel .box:nth-child(4) .cell{--cell:light-dark(#dcefff,#283c4c)}
+.skin-pastel .box:nth-child(5) .cell{--cell:light-dark(#ece4fb,#393150)}
+.skin-pastel .box:nth-child(6) .cell{--cell:light-dark(#fde8dc,#4a3329)}
+.skin-pastel .box:nth-child(7) .cell{--cell:light-dark(#dff5ef,#274239)}
+.skin-pastel .box:nth-child(8) .cell{--cell:light-dark(#fbe2f4,#462c42)}
+.skin-pastel .box:nth-child(9) .cell{--cell:light-dark(#f4f2d2,#403f26)}
+.tile.skin-pastel .d5{--cell:light-dark(#dcefff,#283c4c)}
+.tile.skin-pastel .d8{--cell:light-dark(#e2f3dc,#2c4230)}
+.skin-night .cell{--cell:#141a3c;--given:#f4f1ff;--mine:#ffd66b;--peer:#1f2750;--same:#4b3f8f;--sel:#6b4fd0}
+body[data-skin=night]{color-scheme:dark;--btnink:#f1efff;--bg:#0b1027;--ink:#f1efff;--line:#39406e;--frame:#6670ad;--lock:#232a5c;--door:#9c93ff;--door2:#5a4bc4;--btn:#1f2750;--mine:#ffd66b}
+.done .cell.cell{color:#1c2529!important}
+@media(prefers-reduced-motion:reduce){.tile.reach .door,.xp .made .gold,.tile .gold{animation:none}}
+@media(orientation:landscape) and (max-height:520px){#combo{grid-column:2}
+#combo:not([hidden])~#wrap{--w:calc(100dvh - 24px)}
+main{grid-template-rows:auto auto auto 1fr auto}
+#wrap{grid-area:1/1/6/2}
+#pad button{height:40px}}
