@@ -22,6 +22,7 @@ const en = {
   gotHints: 'You got {n} hints', gotTime: 'You got {n} more seconds',
   stuck: 'The game stopped', stuckWhy: 'No new box fits this board.',
   locked: 'Locked', cell: 'Row {r} column {c}: {v}', empty: 'empty', language: 'עברית',
+  appComing: 'The full game, with levels and worlds, is coming as an app.',
   daily: 'Daily challenge', dailyIntro: 'Daily challenge: one attempt, the same board for everyone', dailyDone: "Today's challenge is done",
   dailyNext: 'A new one arrives at midnight.', dailyOver: 'The challenge is over',
   shareDaily: 'Sudokeys daily challenge, {day}: I opened {n} locks 🔑 Can you beat that?',
@@ -31,7 +32,8 @@ const en = {
   pro: 'Pro', proAbout: 'No ads. Every world open. Hints and extra time without videos.', proTrial: 'The first week is free, then monthly or yearly. Cancel any time.',
   monthly: 'Monthly', yearly: 'Yearly', proSoon: 'Not available yet', proOn: 'You have Pro', restore: 'Restore a purchase', buyFailed: "The purchase didn't go through",
   share: 'Share the result', shareEndless: 'I opened {n} locks in Sudokeys 🔑 Can you beat that?',
-  shareLevel: 'I finished level {n} of Sudokeys {s} 🔑', copied: 'Copied. Paste it anywhere', shareFailed: "Couldn't share from this browser",
+  shareLevel: 'I finished level {n} of Sudokeys {s} 🔑', shareLevelTime: 'I finished level {n} of Sudokeys in {t} {s} 🔑',
+  solveTime: 'Time: {t}', bestTime: 'Best time: {t}', newBestTime: 'Your best time yet', copied: 'Copied. Paste it anywhere', shareFailed: "Couldn't share from this browser",
 };
 export type TextKey = keyof typeof en;
 
@@ -57,6 +59,7 @@ const he: Record<TextKey, string> = {
   gotHints: 'קיבלת {n} רמזים', gotTime: 'קיבלת עוד {n} שניות',
   stuck: 'המשחק נעצר', stuckWhy: 'לא נמצא ריבוע חדש שמתאים ללוח.',
   locked: 'נעול', cell: 'שורה {r} טור {c}: {v}', empty: 'ריק', language: 'English',
+  appComing: 'המשחק המלא, עם שלבים ועולמות, יגיע כאפליקציה.',
   daily: 'האתגר היומי', dailyIntro: 'האתגר היומי: ניסיון אחד, אותו לוח לכולם', dailyDone: 'האתגר של היום הושלם',
   dailyNext: 'אתגר חדש מגיע בחצות.', dailyOver: 'האתגר נגמר',
   shareDaily: 'האתגר היומי של Sudokeys, {day}: פתחתי {n} מנעולים 🔑 מי עוקף אותי?',
@@ -66,7 +69,8 @@ const he: Record<TextKey, string> = {
   pro: 'Pro', proAbout: 'בלי פרסומות. כל העולמות פתוחים. רמזים וזמן נוסף בלי סרטונים.', proTrial: 'השבוע הראשון חינם, ואחר כך מנוי חודשי או שנתי. אפשר לבטל בכל רגע.',
   monthly: 'חודשי', yearly: 'שנתי', proSoon: 'עוד לא זמין', proOn: 'יש לך Pro', restore: 'לשחזר רכישה', buyFailed: 'הרכישה לא הושלמה',
   share: 'לשתף את התוצאה', shareEndless: 'פתחתי {n} מנעולים ב־Sudokeys 🔑 מי עוקף אותי?',
-  shareLevel: 'סיימתי את שלב {n} ב־Sudokeys {s} 🔑', copied: 'הועתק. אפשר להדביק בכל מקום', shareFailed: 'אי אפשר לשתף מהדפדפן הזה',
+  shareLevel: 'סיימתי את שלב {n} ב־Sudokeys {s} 🔑', shareLevelTime: 'סיימתי את שלב {n} ב־Sudokeys, זמן {t} {s} 🔑',
+  solveTime: 'זמן: {t}', bestTime: 'הזמן הכי טוב: {t}', newBestTime: 'הזמן הכי טוב שלך עד עכשיו', copied: 'הועתק. אפשר להדביק בכל מקום', shareFailed: 'אי אפשר לשתף מהדפדפן הזה',
 };
 
 export type Lang = 'en' | 'he';

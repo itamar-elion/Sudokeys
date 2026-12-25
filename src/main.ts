@@ -1,6 +1,7 @@
 import '@fontsource-variable/rubik';
 import './style.css';
 import { demoAds } from './ads';
+import { pickEdition } from './edition';
 import { BOXES, BOX_CELLS, CELLS, PEERS, boxOf } from './engine';
 import { RULES, endlessSetup, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
 import { currentLang, initLang, setLang, t } from './i18n';
@@ -8,19 +9,23 @@ import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelGoal, levelSet
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
-import { addRun, bestKeys, dailyResults, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
+import { addRun, bestKeys, dailyResults, lastMode, moveOldLevel, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** The app has levels, videos and Pro. The site has none of them. */
+const inApp = pickEdition(import.meta.env.VITE_EDITION, location.search) === 'app';
 const ads = demoAds;
 const store = noStore;
 
-let game: Game;
+let game: Game; // set once the page starts, at the bottom of this file
 let selected = -1;
 let notesOn = false;
 /** An animation is running. */
 let busy = false;
 const panelOpen = () => !$('panel').hidden;
+/** Whether a video can give more hints or time in this game. */
+const videoHelps = () => inApp && game.mode !== 'daily';
 const blocked = () => busy || panelOpen() || game.over;
 
 // ---------- board ----------
@@ -43,7 +48,7 @@ function drawStats(): void {
   $('l2').textContent = t('keys');
   $('v3').textContent = String(game.mode === 'endless' ? Math.max(bestKeys(), game.keys) : game.mistakes);
   $('l3').textContent = t(game.mode === 'endless' ? 'best' : 'mistakes');
-  $('hint').textContent = game.hints > 0 || game.mode === 'daily' ? t('hint', { n: game.hints }) : t('moreHints');
+  $('hint').textContent = game.hints > 0 || !videoHelps() ? t('hint', { n: game.hints }) : t('moreHints');
   $('notes').textContent = t('notes');
   $('pause').textContent = t('pause');
   $('menu').textContent = t('menu');
@@ -99,12 +104,14 @@ const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 function showMenu(): void {
   const actions: Action[] = [
-    [t('levels'), () => showWorld(), true], [t('daily'), showDaily], [t('endless'), () => start(endlessSetup())],
-    [t('scores'), showScores], [t('pro'), showPro],
+    ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
+    [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), showScores],
+    ...(inApp ? [[t('pro'), showPro] as Action] : []),
     [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); intro(); draw(); showMenu(); }],
   ];
   if (!game.over) actions.push([t('resume'), closePanel]);
   panel('Sudokeys', t('about'), actions);
+  if (!inApp) $('panel').append(Object.assign(document.createElement('p'), { className: 'quiet', textContent: t('appComing') }));
   $('panel').classList.add('menu');
 }
 
@@ -127,7 +134,7 @@ function showWorld(world = 0): void {
   };
   const forward = document.documentElement.dir === 'rtl';
   step(t('worldPrev'), forward ? '›' : '‹', world - 1);
-  nav.append(`${world} / ${WORLDS}`);
+  nav.append(Object.assign(document.createElement('span'), { dir: 'ltr', textContent: `${world} / ${WORLDS}` }));
   step(t('worldNext'), forward ? '‹' : '›', world + 1);
 
   const state = worldState(world, p, now, pro);
@@ -187,19 +194,19 @@ function showDaily(): void {
   const day = localDay();
   const done = dailyResults()[day];
   if (done) {
-    const actions: Action[] = [[t('menu'), showMenu]];
+    const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
     if (done.keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: done.keys }), true));
     return panel(t('dailyDone'), `${t('collected', { n: done.keys })}. ${t('dailyNext')}`, actions);
   }
-  if (game.mode === 'daily' && game.day === day && !game.over) return closePanel();
-  const saved = savedGame(true);
+  if (game?.mode === 'daily' && game.day === day && !game.over) return closePanel();
+  const saved = savedGame('daily');
   if (saved?.day === day) return resumeGame(saved);
   start(dailySetup(day));
 }
 /** A challenge left unfinished on an earlier day counts as far as it got. */
 function closeOldDaily(): void {
   if (game?.mode === 'daily' && !game.over) return; // still being played past midnight
-  const saved = savedGame(true);
+  const saved = savedGame('daily');
   if (!saved || saved.day === localDay()) return;
   saveDaily(saved.day, saved);
   saveGame({ ...saved, over: true });
@@ -223,11 +230,7 @@ const intro = () => say(
 );
 
 function play(g: Game): void {
-  // Leaving an endless run for another game still counts its keys. A daily challenge waits in its own place.
-  if (game && game.mode === 'endless' && !game.over) {
-    addRun(game.keys);
-    game.over = true;
-  }
+  // Every kind of game waits in its own place.
   if (game) saveGame(game);
   game = g;
   selected = -1;
@@ -237,6 +240,13 @@ function play(g: Game): void {
   draw();
 }
 const start = (setup: Setup) => play(startGame(setup));
+/** Goes back to an unfinished run, or starts one. */
+function playEndless(): void {
+  if (game.mode === 'endless' && !game.over) return closePanel();
+  const saved = savedGame('endless');
+  if (saved) resumeGame(saved);
+  else start(endlessSetup());
+}
 function resumeGame(g: Game): void {
   if (g !== game) play(g);
   if (g.seconds && g.started) pause();
@@ -257,7 +267,7 @@ function endRun(): void {
   const collected = t('collected', { n: keys });
   if (mode === 'daily') {
     saveDaily(day, game);
-    const actions: Action[] = [[t('menu'), showMenu]];
+    const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
     if (keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: keys }), true));
     return panel(t('dailyOver'), `${collected}. ${t('dailyNext')}`, actions);
   }
@@ -269,8 +279,12 @@ function endRun(): void {
   ]);
 }
 
-function showWin(): void {
+/** Whole seconds of play, or null when they weren't counted from the start. */
+const solveSeconds = (g: Game) => (g.elapsed < 0 ? null : Math.max(1, Math.round(g.elapsed)));
+
+function showWin(previousBest: number | undefined): void {
   const { level, mistakes } = game;
+  const seconds = solveSeconds(game);
   const s = starsFor(mistakes);
   const row = Object.assign(document.createElement('div'), { className: 'stars', textContent: starText(s) });
   row.setAttribute('role', 'img');
@@ -278,12 +292,17 @@ function showWin(): void {
   const p = progress();
   const now = Date.now();
   const worldDone = level % WORLD_SIZE === 0 && !!p.finishedAt[worldOf(level)];
-  const actions: Action[] = [shareAction(t('shareLevel', { n: level, s: '⭐'.repeat(s) })), [t('again'), () => start(levelSetup(level))], [t('menu'), showMenu]];
+  const actions: Action[] = [shareAction(t(seconds === null ? 'shareLevel' : 'shareLevelTime', { n: level, s: '⭐'.repeat(s), t: clock(seconds ?? 0) })), [t('again'), () => start(levelSetup(level))], [t('menu'), showMenu]];
   if (level < LEVELS && levelOpen(level + 1, p, now, store.isPro())) {
     actions.unshift([t('nextLevel', { n: level + 1 }), () => start(levelSetup(level + 1)), true]);
   } else if (level < LEVELS) actions.unshift([t('toWorlds'), () => showWorld(worldOf(level + 1)), true]);
   const title = worldDone ? t('worldDone', { n: worldOf(level) }) : t('levelDone', { n: level });
-  panel(level === LEVELS && worldDone ? t('allDone') : title, mistakes ? t('mistakesN', { n: mistakes }) : t('clean'), actions, row);
+  const lines = [mistakes ? t('mistakesN', { n: mistakes }) : t('clean')];
+  if (seconds !== null) {
+    lines.push(t('solveTime', { t: clock(seconds) }));
+    if (previousBest) lines.push(seconds < previousBest ? t('newBestTime') : t('bestTime', { t: clock(previousBest) }));
+  }
+  panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), actions, row);
 }
 
 async function flyKey(from: number, to: number): Promise<void> {
@@ -322,6 +341,7 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   }
   // The state has already moved on, so the finished box is completed on screen by hand.
   busy = true;
+  const previousBest = progress().times[game.level];
   const box = $('b' + result.closed);
   const last = $('c' + cell);
   last.textContent = String(digit);
@@ -334,7 +354,7 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   } else {
     saveGame(game);
     if (result.kind === 'won') {
-      saveProgress(winLevel(game.level, starsFor(game.mistakes), progress(), Date.now()));
+      saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
       say(t('lastKey'));
       await wait(700);
       if (!store.isPro()) await ads.afterLevel(game.level);
@@ -345,7 +365,7 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   box.classList.remove('done');
   busy = false;
   draw();
-  if (result.kind === 'won') showWin();
+  if (result.kind === 'won') showWin(previousBest);
   if (result.kind === 'stuck') {
     const { mode, level } = game;
     const again: Action[] = mode === 'daily' ? [] : [[t('again'), () => start(mode === 'level' ? levelSetup(level) : endlessSetup()), true]];
@@ -368,7 +388,7 @@ function enter(digit: number): void {
 
 function hint(): void {
   if (blocked()) return;
-  if (game.hints < 1) return game.mode === 'daily' ? void say(t('noHintsLeft')) : offer('hints');
+  if (game.hints < 1) return videoHelps() ? offer('hints') : void say(t('noHintsLeft'));
   const h = useHint(game);
   if (!h) return void say(t('noHint'));
   selected = h.cell;
@@ -392,7 +412,7 @@ async function earnReward(): Promise<boolean> {
   }).catch(() => false);
 }
 
-/** Hints in any game but the daily challenge, and one extra minute in an endless run. */
+/** App only. Hints in any game but the daily challenge, and one extra minute in an endless run. */
 function offer(reward: 'hints' | 'time'): void {
   const time = reward === 'time';
   const decline = time ? endRun : closePanel;
@@ -459,11 +479,18 @@ setInterval(() => {
   const now = performance.now();
   const passed = Math.min(1, (now - lastTick) / 1000);
   lastTick = now;
-  if (!game.seconds || !game.started || blocked() || document.hidden) return;
+  if (blocked() || document.hidden) return;
+  if (!game.seconds) {
+    // No pressure while playing: the time only shows once the level is won. It counts from the first cell picked.
+    if (game.elapsed > 0 || (game.elapsed === 0 && selected >= 0)) game.elapsed += passed;
+    return;
+  }
+  if (!game.started) return;
+  if (game.elapsed >= 0) game.elapsed += passed;
   game.secondsLeft -= passed;
   drawStats();
   if (game.secondsLeft > 0) return;
-  if (game.mode === 'endless' && !game.extraTimeUsed) offer('time');
+  if (videoHelps() && !game.extraTimeUsed) offer('time');
   else endRun();
 }, 200);
 addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game);
@@ -472,12 +499,20 @@ addEventListener('visibilitychange', () => { if (document.hidden) saveGame(game)
 // ---------- start ----------
 initLang();
 closeOldDaily();
-const unfinished = savedGame();
-const p0 = progress();
-const next0 = nextLevel(p0, Date.now(), store.isPro());
-if (unfinished) resumeGame(unfinished);
-else {
-  start(levelSetup(next0 ?? 1));
-  // Everything open has been won: the next world is still on its way.
-  if (!next0) showWorld();
+moveOldLevel();
+if (inApp) {
+  // Back to what was being played. A board that was only looked at doesn't count.
+  const last = savedGame(lastMode());
+  const unfinished = last?.started ? last : savedGame('level');
+  const next = nextLevel(progress(), Date.now(), store.isPro());
+  if (unfinished) resumeGame(unfinished);
+  else {
+    start(levelSetup(next ?? 1));
+    // Everything open has been won: the next world is still on its way.
+    if (!next) showWorld();
+  }
+} else {
+  // The daily challenge opens the site. Once it is done, a run of Endless waits behind the result.
+  if (dailyResults()[localDay()]) play(savedGame('endless') ?? startGame(endlessSetup()));
+  showDaily();
 }

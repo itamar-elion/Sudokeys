@@ -8,12 +8,14 @@ export const WORLD_WAIT_HOURS = 24;
 export interface Progress {
   /** Best stars for each level that was won. */
   stars: Record<number, number>;
+  /** Best solving time for each level, in whole seconds. */
+  times: Record<number, number>;
   /** When a world's last level was first won, in milliseconds. */
   finishedAt: Record<number, number>;
   /** Worlds opened early with a video. */
   opened: number[];
 }
-export const noProgress = (): Progress => ({ stars: {}, finishedAt: {}, opened: [] });
+export const noProgress = (): Progress => ({ stars: {}, times: {}, finishedAt: {}, opened: [] });
 
 export type WorldState = { kind: 'open' } | { kind: 'waiting'; until: number } | { kind: 'locked' };
 
@@ -22,7 +24,7 @@ export function worldState(world: number, p: Progress, now: number, pro: boolean
   // Someone whose Pro has ended keeps the worlds they have already played in.
   for (let n = firstLevel(world); n < firstLevel(world) + WORLD_SIZE; n++) if (p.stars[n]) return { kind: 'open' };
   const finished = p.finishedAt[world - 1];
-  if (!finished) return { kind: 'locked' };
+  if (finished === undefined) return { kind: 'locked' };
   if (world < FIRST_WAITING_WORLD || p.opened.includes(world)) return { kind: 'open' };
   // A clock that was moved back must not turn the wait into weeks.
   const until = Math.min(finished, now) + WORLD_WAIT_HOURS * 3_600_000;
@@ -39,12 +41,13 @@ export function nextLevel(p: Progress, now: number, pro: boolean): number | null
   return null;
 }
 
-/** Notes a win. Returns the updated progress. */
-export function winLevel(level: number, stars: number, p: Progress, now: number): Progress {
+/** Notes a win. `seconds` is null when the solving time isn't known. Returns the updated progress. */
+export function winLevel(level: number, stars: number, seconds: number | null, p: Progress, now: number): Progress {
   const world = worldOf(level);
   const next: Progress = {
     ...p,
     stars: { ...p.stars, [level]: Math.max(stars, p.stars[level] ?? 0) },
+    times: seconds === null ? p.times : { ...p.times, [level]: Math.min(seconds, p.times[level] ?? Infinity) },
     finishedAt: { ...p.finishedAt },
   };
   const all = Array.from({ length: WORLD_SIZE }, (_, k) => firstLevel(world) + k);

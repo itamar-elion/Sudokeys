@@ -49,6 +49,8 @@ export interface Game extends Setup {
   hints: number;
   mistakes: number;
   secondsLeft: number;
+  /** Seconds of play so far, without pauses. -1 when it isn't known (a game from version 0.1). */
+  elapsed: number;
   /** The clock waits for the first digit. */
   started: boolean;
   extraTimeUsed: boolean;
@@ -95,7 +97,7 @@ export function startGame(setup: Setup): Game {
   if (!solution) throw new Error('This start board has no solution');
   return {
     ...setup, values, solution, locked, mine: [], notes: {}, lastDigits: {}, closedAt: {},
-    keys: 0, hints: RULES.hints, mistakes: 0, secondsLeft: setup.seconds,
+    keys: 0, hints: RULES.hints, mistakes: 0, secondsLeft: setup.seconds, elapsed: 0,
     started: false, extraTimeUsed: false, over: false,
   };
 }

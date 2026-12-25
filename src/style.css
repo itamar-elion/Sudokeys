@@ -51,7 +51,8 @@ button:focus-visible{outline:3px solid var(--door);outline-offset:2px}
 .levels small{display:block;font-size:13px;color:var(--door);min-height:15px}
 .levels button:disabled{opacity:.4;cursor:default}
 .menu{grid-template-columns:repeat(2,minmax(0,1fr))}
-.menu h2,.menu p,.menu button:last-child:nth-child(odd){grid-column:1/-1}
+.panel .quiet{font-size:14px;opacity:.75}
+.menu h2,.menu p,.menu button:last-of-type:nth-of-type(odd){grid-column:1/-1}
 .worlds{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:8px}
 .panel .worlds button{width:46px;font-size:24px;padding:0}
 .panel button:disabled{opacity:.4;cursor:default}

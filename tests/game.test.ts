@@ -160,5 +160,5 @@ it('carries on games and stars from version 0.1', () => {
   expect(upgradeGame({ level: 5, keys: 2, values })).toMatchObject({ mode: 'level', goal: 5, clues: 5, seconds: 0 });
   expect(upgradeGame({ level: 0, keys: 2, values })).toMatchObject({ mode: 'endless', goal: 0, seconds: 180 });
   const stars = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, 2]));
-  expect(upgradeProgress(null, stars, 77)).toEqual({ stars, finishedAt: { 1: 77 }, opened: [] });
+  expect(upgradeProgress(null, stars, 77)).toEqual({ stars, times: {}, finishedAt: { 1: 77 }, opened: [] });
 });

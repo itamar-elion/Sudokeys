@@ -1,5 +1,5 @@
 /** What this browser remembers. */
-import { endlessClues, type Game } from './game';
+import { endlessClues, type Game, type Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
 
@@ -51,12 +51,24 @@ export function upgradeGame(g: (Partial<Game> & Pick<Game, 'values' | 'level' | 
     goal: g.level ? 3 + Math.floor((g.level - 1) / 2) : 0,
     clues: g.level ? endlessClues(0) : 0,
     seconds: g.level ? 0 : 180,
+    elapsed: -1,
   };
 }
-/** The daily challenge has a place of its own, so that playing something else doesn't lose it. */
-const slot = (daily: boolean) => (daily ? 'game-daily' : 'game');
-export const savedGame = (daily = false) => upgradeGame(read<Game | null>(slot(daily), null));
-export const saveGame = (g: Game) => write(slot(g.mode === 'daily'), g.over ? null : g);
+/** Each kind of game has a place of its own, so that playing another kind doesn't lose it. */
+const SLOTS: Record<Mode, string> = { endless: 'game', daily: 'game-daily', level: 'game-level' };
+/** Version 0.1 kept every kind in the one place that is Endless's now. */
+export function moveOldLevel(): void {
+  const g = upgradeGame(read<Game | null>(SLOTS.endless, null));
+  if (g?.mode !== 'level') return;
+  write(SLOTS.level, g);
+  write(SLOTS.endless, null);
+}
+export const savedGame = (mode: Mode) => upgradeGame(read<Game | null>(SLOTS[mode], null));
+export function saveGame(g: Game): void {
+  write(SLOTS[g.mode], g.over ? null : g);
+  write('last', g.mode);
+}
+export const lastMode = () => read<Mode>('last', 'level');
 
 export const dailyResults = () => read<Record<string, DailyResult>>('daily', {});
 export function saveDaily(day: string, result: DailyResult): void {
