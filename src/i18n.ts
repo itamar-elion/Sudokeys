@@ -1,6 +1,13 @@
 import { saveLang, savedLang } from './storage';
 
 const en = {
+  comboDown: 'The combo went down a step', toRecord: '{n} more for your record', record: 'New record! Keep going',
+  gained: '+{n} XP', timesCombo: 'Combo of {n}', careful: 'No mistakes: half as much again', careful1: 'One mistake: a quarter more', forDaily: 'Daily challenge: +{n}', wonBefore: 'Won before: a quarter of the XP',
+  toKey: '{n} XP to the next golden key', keyMade: 'You have a golden key!', keysMade: 'Golden keys: {n}', allOpen: 'Every lock is open', openLock: 'Open a lock',
+  nearRecord: '{n} more and it was a record', nearRecord1: 'One more key and it was a record', comboRecord: 'Your longest combo yet: {n}',
+  skins: 'Skins', skinsMenu: 'Skins ({n} to open)', skinsPick: 'Choose a lock to open', skinsAbout: 'Golden keys open locks beside an open box', skinLocked: 'Locked. Try it for one game?', trySkin: 'Try it for one game', tryOn: 'Only for this game', useSkin: 'In use',
+  skin_roman: 'Roman', skin_hand: 'Handwriting', skin_rainbow: 'Colourful', skin_night: 'Night', skin_classic: 'Classic', skin_pastel: 'Pastel', skin_letters: 'Letters', skin_pixel: 'Pixels', skin_dice: 'Dots',
+  soundOn: 'Sound: on', soundOff: 'Sound: off',
   time: 'Time', keys: 'Keys', best: 'Best', level: 'Level', mistakes: 'Mistakes',
   notes: 'Notes', hint: 'Hint ({n})', moreHints: 'More hints', pause: 'Pause', menu: 'Menu',
   introEndless: 'Three mistakes end the run', introLevel: 'Collect {n} keys',
@@ -47,6 +54,13 @@ const en = {
 export type TextKey = keyof typeof en;
 
 const he: Record<TextKey, string> = {
+  comboDown: 'הקומבו ירד דרגה', toRecord: 'עוד {n} לשיא', record: 'שיא חדש! ממשיכים',
+  gained: '+{n} XP', timesCombo: 'קומבו של {n}', careful: 'בלי טעויות: עוד חצי', careful1: 'טעות אחת: עוד רבע', forDaily: 'האתגר היומי: +{n}', wonBefore: 'כבר ניצחת כאן: רבע מה־XP',
+  toKey: 'עוד {n} XP למפתח זהב', keyMade: 'קיבלת מפתח זהב!', keysMade: 'מפתחות זהב: {n}', allOpen: 'כל המנעולים פתוחים', openLock: 'לפתוח מנעול',
+  nearRecord: 'חסרו {n} מפתחות לשיא', nearRecord1: 'חסר מפתח אחד לשיא', comboRecord: 'הקומבו הכי ארוך שלך: {n}',
+  skins: 'סקינים', skinsMenu: 'סקינים ({n} לפתיחה)', skinsPick: 'איזה מנעול לפתוח?', skinsAbout: 'מפתח זהב פותח מנעול שצמוד לריבוע פתוח', skinLocked: 'נעול. לנסות למשחק אחד?', trySkin: 'לנסות למשחק אחד', tryOn: 'רק למשחק הזה', useSkin: 'בשימוש',
+  skin_roman: 'רומיות', skin_hand: 'כתב יד', skin_rainbow: 'צבעוני', skin_night: 'לילה', skin_classic: 'רגיל', skin_pastel: 'פסטל', skin_letters: 'אותיות', skin_pixel: 'פיקסלים', skin_dice: 'נקודות',
+  soundOn: 'צליל: פועל', soundOff: 'צליל: כבוי',
   time: 'זמן', keys: 'מפתחות', best: 'שיא', level: 'שלב', mistakes: 'טעויות',
   notes: 'הערות', hint: 'רמז ({n})', moreHints: 'עוד רמזים', pause: 'השהיה', menu: 'תפריט',
   introEndless: 'שלוש טעויות מסיימות את המשחק', introLevel: 'המטרה: {n} מפתחות',

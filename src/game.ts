@@ -4,6 +4,8 @@ import {
   type Board, type Rnd,
 } from './engine';
 
+import type { Combo } from './xp';
+
 export const RULES = {
   hints: 3,
   /** Mistakes that end a run against the clock. In a level they only cost stars. */
@@ -69,6 +71,8 @@ export interface Game extends Setup {
   extraTimeUsed: boolean;
   over: boolean;
   log: LogEntry[];
+  /** The combo and the XP so far. Only the app keeps one. */
+  combo?: Combo;
   /** The server's number for this run: '' before it is asked for, '-' without one. */
   run: string;
 }

@@ -12,7 +12,10 @@ import { nickname } from './nickname';
 import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds } from './native';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
-import { addRun, bestKeys, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
+import { SKINS, digitHtml, digitText, inReach, isOpen, type Skin } from './skins';
+import { setSound, sound } from './sound';
+import { XP, comboDrop, comboKey, comboSeconds, comboTick, gameXp, goldenKeys, multiplier, newCombo } from './xp';
+import { addRun, bestKeys, collection, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveCollection, saveDaily, saveGame, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -31,6 +34,12 @@ let busy = false;
 let flight: { closed: number; opened: number; end: () => void } | null = null;
 /** The box that the first-time guide points at. */
 let target = -1;
+/** A skin that is still locked, tried for one game. */
+let trial = -1;
+/** Set once this run has passed the record. */
+let recordSaid = false;
+const skin = (): Skin => (inApp ? SKINS[trial >= 0 ? trial : collection().using] : 'classic');
+const comboOf = (g: Game) => (g.combo ??= newCombo());
 const panelOpen = () => !$('panel').hidden;
 /** Whether a video can give more hints or time in this game. */
 const videoHelps = () => inApp && game.mode !== 'daily';
@@ -41,7 +50,14 @@ const LOCK = `<div class="door"><svg viewBox="0 0 100 100" aria-hidden="true"><p
 $('board').innerHTML = BOX_CELLS.map(
   (cells, b) => `<div class="box" id="b${b}">${cells.map((i) => `<button class="cell" id="c${i}" data-cell="${i}"></button>`).join('')}${LOCK}</div>`,
 ).join('');
-$('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-digit="${d}">${d}</button>`).join('');
+const face = (d: number, s = skin()) => digitHtml(d, s, currentLang());
+/** Puts the skin in use on the board and the digit keys. */
+function dress(): void {
+  const s = skin();
+  $('board').className = $('pad').className = `skin-${s}`;
+  document.body.dataset.skin = s;
+  $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button class="d${d}" data-digit="${d}" aria-label="${d}">${face(d, s)}</button>`).join('');
+}
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const say = (text: string) => ($('msg').textContent = text);
@@ -52,7 +68,7 @@ function drawStats(): void {
   $('v1').textContent = timed ? clock(seconds) : String(game.level);
   $('l1').textContent = t(timed ? 'time' : 'level');
   $('stat1').classList.toggle('low', timed && seconds < 30);
-  $('v2').textContent = game.goal ? `${game.keys}/${game.goal}` : String(game.keys);
+  $('v2').textContent = game.goal ? `${game.keys}/${game.goal}` : game.mode === 'endless' ? `${game.keys}/${chase()}` : String(game.keys);
   $('l2').textContent = t('keys');
   const chances = chancesLeft(game);
   $('v3').textContent = chances === null ? String(game.mistakes) : '●'.repeat(chances) + '○'.repeat(RULES.chances - chances);
@@ -75,8 +91,27 @@ function drawStats(): void {
   $('menu').textContent = t('menu');
 }
 
+/** The next number of keys worth reaching in Endless: breaking the record, or a round number. */
+const chase = () => {
+  const best = bestKeys();
+  if (best >= 3 && game.keys <= best) return best + 1;
+  return [3, 5, 10, 15, 20].find((n) => n > game.keys) ?? (Math.floor(game.keys / 10) + 1) * 10;
+};
+
+/** The combo's multiplier, the time left to keep it, and the XP so far. */
+function drawCombo(): void {
+  $('combo').hidden = !inApp;
+  if (!inApp) return;
+  const c = comboOf(game);
+  $('combo').className = game.mode === 'guide' || !c.step ? 'idle' : `step${c.step}`;
+  $('combo').querySelector('b')!.textContent = `×${multiplier(c)}`;
+  $('combo').querySelector('i')!.style.width = `${(c.left / comboSeconds(game)) * 100}%`;
+  $('combo').querySelector('span')!.textContent = `${Math.round(c.xp)} XP`;
+}
+
 function draw(): void {
   drawStats();
+  drawCombo();
   const digit = selected >= 0 ? game.values[selected] : 0;
   const inFlight = (b: number) => flight?.closed === b || flight?.opened === b;
   for (const b of BOXES) {
@@ -95,6 +130,7 @@ function draw(): void {
     const notes = game.notes[i];
     e.disabled = locked;
     e.className = 'cell';
+    if (d) e.classList.add(`d${d}`);
     if (game.mine.includes(i)) e.classList.add('mine');
     if (!locked) {
       if (i === selected) e.classList.add('selected');
@@ -102,7 +138,7 @@ function draw(): void {
       else if (selected >= 0 && PEERS[selected].includes(i)) e.classList.add('peer');
     }
     e.setAttribute('aria-label', locked ? t('locked') : t('cell', { r: Math.floor(i / 9) + 1, c: (i % 9) + 1, v: d || t('empty') }));
-    if (d || !notes?.length) e.textContent = d ? String(d) : '';
+    if (d || !notes?.length) e.innerHTML = d ? face(d) : '';
     else e.innerHTML = `<small>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((x) => `<span>${notes.includes(x) ? x : ''}</span>`).join('')}</small>`;
   }
   $('notes').setAttribute('aria-pressed', String(notesOn));
@@ -137,12 +173,18 @@ function showMenu(): void {
     ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
     [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), () => showScores()],
     ...(offersPro() ? [[t('pro'), showPro] as Action] : []),
-    [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); intro(); draw(); showMenu(); }],
+    ...(inApp ? [[keysWaiting() ? t('skinsMenu', { n: keysWaiting() }) : t('skins'), () => showSkins()] as Action] : []),
+    [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); dress(); intro(); draw(); showMenu(); }],
   ];
   if (!game.over) actions.push([t('resume'), closePanel]);
   panel('Sudokeys', t('about'), actions);
   const foot = Object.assign(document.createElement('p'), { className: 'quiet', textContent: inApp ? '' : `${t('appComing')} ` });
   foot.append(Object.assign(document.createElement('a'), { textContent: t('privacy'), href: `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}` }));
+  if (inApp) {
+    const b = Object.assign(document.createElement('button'), { className: 'link', textContent: t(soundOn() ? 'soundOn' : 'soundOff') });
+    b.onclick = () => { saveSound(!soundOn()); setSound(soundOn()); b.textContent = t(soundOn() ? 'soundOn' : 'soundOff'); sound('key'); };
+    foot.append(' · ', b);
+  }
   if (hasAdChoices()) {
     const b = Object.assign(document.createElement('button'), { className: 'link', textContent: t('adChoices') });
     b.onclick = openAdChoices;
@@ -314,13 +356,17 @@ function play(g: Game): void {
   if (game) saveGame(game);
   flight?.end();
   game = g;
+  recordSaid = game.keys > bestKeys();
   selected = -1;
   closePanel();
   saveGame(game);
   intro();
   draw();
 }
-const start = (setup: Setup) => play(startGame(setup));
+const start = (setup: Setup) => {
+  if (trial >= 0) { trial = -1; dress(); }
+  play(startGame(setup));
+};
 /** Goes back to an unfinished run or ends it for a new one. Without one, starts. */
 function playEndless(): void {
   const run = game.mode === 'endless' && !game.over ? game : savedGame('endless');
@@ -328,7 +374,7 @@ function playEndless(): void {
   const resume = () => { if (run === game) closePanel(); else play(run); };
   if (!run.started) return resume();
   panel(t('runOpen'), t('collected', { n: run.keys }), [
-    [t('resume'), resume, true], [t('newRun'), () => { closeRun(run); void endRunOnline(run); count('endless_end'); start(endlessSetup()); }], [t('menu'), showMenu],
+    [t('resume'), resume, true], [t('newRun'), () => { award(run); closeRun(run); void endRunOnline(run); count('endless_end'); start(endlessSetup()); }], [t('menu'), showMenu],
   ]);
 }
 /** Ends an endless run, with its keys counted. */
@@ -383,25 +429,134 @@ function endRun(mistake = ''): void {
   count(mode === 'daily' ? 'daily_end' : 'endless_end');
   // When there is nothing to hand in, the table still shows how the others did.
   const table = sharedTable(endRunOnline(game).then((x) => x ?? getTable(mode === 'daily' ? 'daily' : 'endless', day)));
+  const best = bestKeys();
+  const xp = award(game);
+  const body = document.createElement('div');
+  if (xp) body.append(xpBlock(xp, isBest || mode !== 'endless' || best - keys > 3 || !keys ? '' : t(best - keys ? 'nearRecord' : 'nearRecord1', { n: best - keys + 1 })));
+  body.append(table);
   if (mode === 'daily') {
     saveDaily(day, game);
     const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
     if (keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: keys }), true));
-    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${collected}. ${t('dailyNext')}`, actions, table);
+    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${collected}. ${t('dailyNext')}`, withLock(actions), body);
   }
   closeRun(game);
   const why = t(mistake ? 'outOfChances' : game.secondsLeft > 0 ? 'runOver' : 'timeUp');
-  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}`, [
+  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}`, withLock([
     [t('newGame'), () => start(endlessSetup()), true],
     ...(keys ? [shareAction(t('shareEndless', { n: keys }))] : []),
     [t('scores'), () => showScores('endless')], [t('menu'), showMenu],
-  ], table);
+  ]), body);
+}
+
+// ---------- XP and skins ----------
+const keysWaiting = () => {
+  const c = collection();
+  return Math.min(goldenKeys(c.xp).made, SKINS.length - 1) - c.opened.length;
+};
+interface Award { got: number; before: number; combo: number; comboBest: boolean; again: boolean }
+/** Counts a finished game's XP, once. */
+function award(g: Game, again = false): Award | null {
+  if (!inApp || !g.combo) return null;
+  const { best } = g.combo;
+  const got = gameXp(g, g.combo, again);
+  g.combo = undefined;
+  if (!got) return null;
+  const c = collection();
+  saveCollection({ ...c, xp: c.xp + got, bestCombo: Math.max(c.bestCombo, best) });
+  return { got, before: c.xp, combo: best, comboBest: best > c.bestCombo && best > 2, again };
+}
+const GOLD_KEY = $('key').outerHTML.replace('id="key"', 'class="gold"');
+/** What the game was worth, and the golden key filling up. */
+function xpBlock(a: Award, near: string): HTMLElement {
+  const add = (tag: string, className: string, text: string) => box.appendChild(Object.assign(document.createElement(tag), { className, textContent: text }));
+  const box = Object.assign(document.createElement('div'), { className: 'xp' });
+  const now = goldenKeys(a.before + a.got);
+  const was = goldenKeys(a.before);
+  if (near || a.comboBest) add('p', 'near', near || t('comboRecord', { n: a.combo }));
+  add('b', 'gained', t('gained', { n: a.got })).dir = 'ltr';
+  const why = [
+    a.combo > 1 && !a.comboBest ? t('timesCombo', { n: a.combo }) : '',
+    game.mistakes ? (game.mistakes === 1 ? t('careful1') : '') : t('careful'),
+    game.mode === 'daily' ? t('forDaily', { n: XP.daily }) : '', a.again ? t('wonBefore') : '',
+  ].filter(Boolean).join(' · ');
+  if (why) add('p', 'quiet', why);
+  const row = add('div', 'fill', '');
+  row.innerHTML = `${GOLD_KEY}<div class="progress"><i></i></div>`;
+  const bar = row.querySelector('i')!;
+  const made = now.made > was.made;
+  bar.style.width = `${was.need ? (was.have / was.need) * 100 : 100}%`;
+  setTimeout(() => { bar.style.width = made || !now.need ? '100%' : `${(now.have / now.need) * 100}%`; }, 150);
+  if (made) setTimeout(() => { row.classList.add('made'); sound('open'); }, 900);
+  add('p', '', made ? t('keyMade') : now.need ? t('toKey', { n: now.need - now.have }) : t('allOpen'));
+  return box;
+}
+/** A golden key comes before anything else. */
+const withLock = (actions: Action[]): Action[] =>
+  keysWaiting() ? [[t('openLock'), () => showSkins(), true], ...actions.map(([label, run]): Action => [label, run])] : actions;
+
+/** The board of skins. A lock opens with a golden key, and an open box is a skin to use. */
+function showSkins(note = ''): void {
+  const c = collection();
+  const waiting = keysWaiting();
+  const { have, need } = goldenKeys(c.xp);
+  const body = Object.assign(document.createElement('div'), { className: 'skins' });
+  SKINS.forEach((s, p) => {
+    const open = isOpen(c, p);
+    const b = body.appendChild(Object.assign(document.createElement('button'), {
+      className: `tile skin-${s}${open ? ' open' : ''}${p === c.using ? ' using' : ''}${waiting && inReach(c, p) ? ' reach' : ''}`,
+      innerHTML: `<span class="sample">${[1, 5, 8].map((d) => `<span class="cell d${d}">${face(d, s)}</span>`).join('')}</span><span class="name"></span>${LOCK}`,
+    }));
+    b.querySelector('.name')!.textContent = t(`skin_${s}`);
+    b.setAttribute('aria-label', `${t(`skin_${s}`)}. ${p === c.using ? t('useSkin') : open ? '' : t('locked')}`);
+    b.onclick = () => {
+      if (open) {
+        trial = -1;
+        saveCollection({ ...c, using: p });
+        dress();
+        draw();
+        showSkins();
+      } else if (waiting && inReach(c, p)) openSkin(p, b);
+      else offerSkin(p);
+    };
+  });
+  panel(t(waiting ? 'skinsPick' : 'skins'), note || (waiting ? t('keysMade', { n: waiting }) : need ? t('toKey', { n: need - have }) : t('allOpen')), [
+    ...(game.over ? [[t('newGame'), anotherGame, true] as Action] : [[t('resume'), closePanel, true] as Action]), [t('menu'), showMenu],
+  ], body);
+}
+/** The next level after a level, and another run after a run. */
+const anotherGame = () => (game.mode === 'level' ? home() : playEndless());
+function openSkin(place: number, tile: HTMLElement): void {
+  const c = collection();
+  saveCollection({ ...c, opened: [...c.opened, place], using: place });
+  trial = -1;
+  dress();
+  draw();
+  sound('open');
+  buzz('win');
+  tile.insertAdjacentHTML('beforeend', GOLD_KEY);
+  tile.classList.add('opening');
+  tile.parentElement!.inert = true;
+  setTimeout(() => showSkins(), matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500);
+}
+function offerSkin(place: number): void {
+  const s = SKINS[place];
+  const body = Object.assign(document.createElement('div'), { className: `trial skin-${s}` });
+  body.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<span class="cell d${d}">${face(d, s)}</span>`).join('');
+  panel(t(`skin_${s}`), t('skinLocked'), [[t('trySkin'), () => {
+    if (game.over) anotherGame();
+    trial = place;
+    dress();
+    closePanel();
+    draw();
+    say(t('tryOn'));
+  }, true], [t('back'), () => showSkins()]], body);
 }
 
 /** Whole seconds of play, or null when they weren't counted from the start. */
 const solveSeconds = (g: Game) => (g.elapsed < 0 ? null : Math.max(1, Math.round(g.elapsed)));
 
-function showWin(previousBest: number | undefined): void {
+function showWin(previousBest: number | undefined, xp: Award | null): void {
   const { level, mistakes } = game;
   const seconds = solveSeconds(game);
   const s = starsFor(mistakes);
@@ -421,7 +576,10 @@ function showWin(previousBest: number | undefined): void {
     lines.push(t('solveTime', { t: clock(seconds) }));
     if (previousBest) lines.push(seconds < previousBest ? t('newBestTime') : t('bestTime', { t: clock(previousBest) }));
   }
-  panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), actions, row);
+  const body = document.createElement('div');
+  body.append(row);
+  if (xp) body.append(xpBlock(xp, ''));
+  panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), withLock(actions), body);
 }
 
 /** The key flies from the finished box to the one it opens. Meanwhile the rest of the board can be played. */
@@ -450,11 +608,28 @@ function flyKey(closed: number, opened: number): void {
   };
 }
 
-async function show(result: PlaceResult, cell: number, digit: number): Promise<void> {
+/** The combo after a finished box: the XP jumps out of it. */
+function scoreKey(closed: number, hinted: boolean): void {
+  if (!inApp || game.mode === 'guide') return;
+  const c = comboOf(game);
+  const got = comboKey(c, comboSeconds(game), hinted);
+  const pop = $('pop');
+  pop.textContent = `+${got}${c.step > 1 ? ` ×${multiplier(c)}` : ''}`;
+  pop.className = `step${c.step}`;
+  pop.style.left = `${(((closed % 3) * 2 + 1) / 6) * 100}%`;
+  pop.style.top = `${((Math.floor(closed / 3) * 2 + 1) / 6) * 100}%`;
+  pop.animate([{ opacity: 0, transform: 'translate(-50%,-20%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-70%) scale(1.15)', offset: 0.25 }, { opacity: 1, transform: 'translate(-50%,-90%)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-160%)' }], { duration: 1100, easing: 'ease-out' });
+  sound('key', c.step);
+}
+
+async function show(result: PlaceResult, cell: number, digit: number, hinted = false): Promise<void> {
   if (result.kind === 'ignored') return;
   if (result.kind === 'wrong') {
     buzz('wrong');
-    const why = t(result.clash ? 'clash' : 'unfit', { d: digit });
+    sound('wrong');
+    if (game.combo) comboDrop(game.combo, comboSeconds(game));
+    drawCombo();
+    const why = t(result.clash ? 'clash' : 'unfit', { d: digitText(digit, skin(), currentLang()) });
     say(why);
     const e = $('c' + cell);
     e.classList.remove('wrong');
@@ -472,21 +647,33 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   }
   if (result.kind === 'placed') {
     say('');
+    sound('digit');
     saveGame(game);
     draw();
     return;
   }
   // The state has already moved on, so the finished box is completed on screen by hand.
   const previousBest = progress().times[game.level];
-  buzz(result.kind === 'won' ? 'win' : 'key');
+  scoreKey(result.closed, hinted);
+  buzz(result.kind === 'won' || (game.combo?.step ?? 0) > 3 ? 'win' : 'key');
   const box = $('b' + result.closed);
   const last = $('c' + cell);
-  last.textContent = String(digit);
+  last.innerHTML = face(digit);
+  last.classList.add(`d${digit}`);
   box.classList.add('done');
   drawStats();
   if (result.kind === 'key') {
     saveGame(game);
     say(game.mode === 'endless' ? t('keyTime', { n: keySeconds(game.keys) }) : t('key'));
+    const best = bestKeys();
+    if (game.mode === 'endless' && best >= 3) {
+      if (game.keys > best && !recordSaid) {
+        recordSaid = true;
+        say(t('record'));
+        $('board').animate([{ boxShadow: '0 0 0 0 #ffb400' }, { boxShadow: '0 0 0 10px #ffb40099' }, { boxShadow: '0 0 0 22px #ffb40000' }], { duration: 900 });
+        sound('win');
+      } else if (game.keys <= best && best + 1 - game.keys < 3) say(t('toRecord', { n: best + 1 - game.keys }));
+    }
     if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
     if (!matchMedia('(prefers-reduced-motion:reduce)').matches) flyKey(result.closed, result.opened);
     else box.classList.remove('done');
@@ -506,21 +693,28 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   }
   busy = true;
   saveGame(game);
+  let xp: Award | null = null;
   if (result.kind === 'won') {
     count('level_win');
     if (game.level % WORLD_SIZE === 0) count('world_done');
+    const again = !!progress().stars[game.level];
+    xp = award(game, again);
+    sound('win');
     saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
     say(t('lastKey'));
     await wait(700);
     if (!store.isPro()) await ads.afterLevel(game.level);
   } else if (game.mode === 'endless') addRun(game.keys);
   else if (game.mode === 'daily') saveDaily(game.day, game);
-  if (result.kind === 'stuck') void endRunOnline(game);
+  if (result.kind === 'stuck') {
+    award(game);
+    void endRunOnline(game);
+  }
   if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
   box.classList.remove('done');
   busy = false;
   draw();
-  if (result.kind === 'won') showWin(previousBest);
+  if (result.kind === 'won') showWin(previousBest, xp);
   if (result.kind === 'stuck') {
     const { mode, level } = game;
     const again: Action[] = mode === 'daily' ? [] : [[t('again'), () => start(mode === 'level' ? levelSetup(level) : endlessSetup()), true]];
@@ -555,8 +749,8 @@ function hint(): void {
   if (!h) return void say(t('noHint'));
   selected = h.cell;
   noteStart(game);
-  void show(h.result, h.cell, h.digit);
-  if (h.result.kind === 'placed') say(t('hinted', { d: h.digit }));
+  void show(h.result, h.cell, h.digit, true);
+  if (h.result.kind === 'placed') say(t('hinted', { d: digitText(h.digit, skin(), currentLang()) }));
 }
 
 // ---------- rewarded video ----------
@@ -680,6 +874,10 @@ setInterval(() => {
   const passed = Math.min(1, (now - lastTick) / 1000);
   lastTick = now;
   if (blocked() || document.hidden || game.mode === 'guide') return;
+  if (game.combo && (game.seconds ? game.started : selected >= 0)) {
+    if (comboTick(game.combo, passed, comboSeconds(game))) say(t('comboDown'));
+    drawCombo();
+  }
   if (!game.seconds) {
     // No pressure while playing: the time only shows once the level is won. It counts from the first cell picked.
     if (game.elapsed > 0 || (game.elapsed === 0 && selected >= 0)) game.elapsed += passed;
@@ -701,6 +899,8 @@ addEventListener('visibilitychange', () => {
 
 // ---------- start ----------
 initLang();
+setSound(inApp && soundOn());
+dress();
 closeOldDaily();
 moveOldLevel();
 const visit = noteVisit(localDay());

@@ -3,6 +3,7 @@ import { mirror } from './native';
 import { CURRENT_RULES, type Game, type Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
+import { noCollection, type Collection } from './skins';
 
 export interface Run { keys: number; at: number }
 export interface DailyResult { keys: number; mistakes: number }
@@ -120,6 +121,11 @@ export function noteVisit(day: string): 'first' | 'nextDay' | 'afterWeek' | 'oth
   const days = Math.round((Date.parse(day) - Date.parse(v.first)) / 86_400_000);
   return days === 1 ? 'nextDay' : days === 7 ? 'afterWeek' : 'other';
 }
+
+export const collection = (): Collection => ({ ...noCollection(), ...read<Partial<Collection>>('collection', {}) });
+export const saveCollection = (c: Collection) => write('collection', c);
+export const soundOn = () => read('sound', true);
+export const saveSound = (on: boolean) => write('sound', on);
 
 export const savedLang = () => read<string | null>('lang', null);
 export const saveLang = (l: string) => write('lang', l);
