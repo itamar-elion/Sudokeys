@@ -64,7 +64,7 @@ const daily: string[] = [];
 for (let i = 0; i < 366; i++) {
   for (let attempt = 0; ; attempt++) {
     const start = starts(1_000_000 + i, attempt)[4];
-    const setup: Setup = { mode: 'daily', level: 0, day: '', seed: 1_000_000 + i, goal: 0, difficulty: null, seconds: RULES.startSeconds, start };
+    const setup: Setup = { mode: 'daily', level: 0, day: '', seed: 1_000_000 + i, goal: 0, difficulty: null, seconds: RULES.dailySeconds, start };
     if (holds(setup, DAILY_KEYS, DAILY_ORDERS)) { daily.push(start); break; }
     rejected++;
   }

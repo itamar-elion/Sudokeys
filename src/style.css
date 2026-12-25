@@ -57,6 +57,12 @@ button:focus-visible{outline:3px solid var(--door);outline-offset:2px}
 .levels small{display:block;font-size:13px;color:var(--door);min-height:15px}
 .levels button:disabled{opacity:.4;cursor:default}
 .menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.tabs [aria-pressed=true]{background:var(--door2);border-color:var(--door2);color:#fff}
+.panel h3{margin:16px 0 4px;font-size:16px;font-weight:700}
+.panel td.keys{font-weight:700}
+.me{color:var(--mine)}
+.panel a{color:var(--mine)}
 .panel .quiet{font-size:14px;opacity:.75}
 .menu h2,.menu p,.menu button:last-of-type:nth-of-type(odd){grid-column:1/-1}
 .worlds{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:8px}
@@ -67,7 +73,6 @@ button:focus-visible{outline:3px solid var(--door);outline-offset:2px}
 .panel table{width:100%;border-collapse:collapse;text-align:start}
 .panel td,.panel th{padding:5px 4px;border-bottom:1px solid var(--line);font-weight:400;overflow-wrap:anywhere}
 .panel th{font-size:13px}
-.panel td:nth-child(2){font-weight:700}
 /* Narrow phones: wider digit keys in two rows. */
 @media(max-width:379px) and (orientation:portrait){
 main{--w:min(100%,max(270px,100dvh - 350px));gap:10px}

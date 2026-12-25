@@ -1,5 +1,5 @@
 /** What this browser remembers. */
-import type { Game, Mode } from './game';
+import { CURRENT_RULES, type Game, type Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
 
@@ -44,14 +44,19 @@ export const saveProgress = (p: Progress) => write('progress', p);
 /** A game saved by version 0.1 has no seed or goal of its own. It is finished under the rules it was started with. */
 export function upgradeGame(g: (Partial<Game> & Pick<Game, 'values' | 'level' | 'keys'>) | null): Game | null {
   if (!g || g.values?.length !== 81 || g.over) return null;
-  if (g.mode) return { streak: 0, ...g } as Game;
+  // Runs from before the shared tables have no log, so they stay on the device.
+  // Those also start the three chances with a clean count.
+  if (g.mode) {
+    const old = (g.rules ?? 0) < CURRENT_RULES;
+    return { run: '-', ...g, log: g.log ?? [], rules: CURRENT_RULES, mistakes: old && g.seconds ? 0 : g.mistakes } as Game;
+  }
   return {
     ...(g as Game),
     mode: g.level ? 'level' : 'endless', day: '', seed: 1, start: '',
     goal: g.level ? 3 + Math.floor((g.level - 1) / 2) : 0,
     difficulty: g.level ? 0.1 : null,
     seconds: g.level ? 0 : 180,
-    elapsed: -1, streak: 0,
+    elapsed: -1, rules: CURRENT_RULES, mistakes: g.level ? g.mistakes ?? 0 : 0, log: [], run: '-',
   };
 }
 /** Each kind of game has a place of its own, so that playing another kind doesn't lose it. */
@@ -81,6 +86,36 @@ export function saveDaily(day: string, result: DailyResult): void {
   const all = dailyResults();
   // One counted attempt a day.
   if (!all[day]) write('daily', { ...all, [day]: result });
+}
+
+export interface Claim { player: string; run: string; start: string; log: Game['log'] }
+/** Runs that ended offline, to be handed in later. */
+export const pendingRuns = () => read<Claim[]>('pending', []);
+export const addPending = (c: Claim) => write('pending', [...pendingRuns(), c].slice(-3));
+export const dropPending = (run: string) => write('pending', pendingRuns().filter((c) => c.run !== run));
+
+/** A random number that stands for this device in the shared tables. */
+export function playerId(): string {
+  let id = read('player', '');
+  if (!id) {
+    id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    write('player', id);
+  }
+  return id;
+}
+export function forgetPlayer(): void {
+  write('player', null);
+  write('pending', null);
+}
+
+/** Notes a visit. Returns what it was, once a day, or null for another visit on the same day. */
+export function noteVisit(day: string): 'first' | 'nextDay' | 'afterWeek' | 'other' | null {
+  const v = read<{ first: string; last: string } | null>('visits', null);
+  if (v?.last === day) return null;
+  write('visits', { first: v?.first ?? day, last: day });
+  if (!v) return 'first';
+  const days = Math.round((Date.parse(day) - Date.parse(v.first)) / 86_400_000);
+  return days === 1 ? 'nextDay' : days === 7 ? 'afterWeek' : 'other';
 }
 
 export const savedLang = () => read<string | null>('lang', null);

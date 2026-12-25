@@ -6,9 +6,13 @@ import {
 
 export const RULES = {
   hints: 3,
+  /** Mistakes that end a run against the clock. In a level they only cost stars. */
+  chances: 3,
   adHints: 2,
-  /** Endless and the daily challenge. */
+  /** Endless starts with this much, and keys add to it. */
   startSeconds: 180,
+  /** The daily challenge's whole time, the same for everyone. */
+  dailySeconds: 300,
   adSeconds: 60,
 } as const;
 
@@ -32,6 +36,16 @@ export interface Setup {
   start: string;
 }
 
+/**
+ * What happened in a run against the clock, for the server to check. Times are seconds of play.
+ * d: a digit, h: a digit from a hint, x: a mistake, v: a video, k: the box that opened and its nine cells.
+ */
+export type LogEntry =
+  | ['d' | 'h', at: number, cell: number, digit: number]
+  | ['x', at: number]
+  | ['v', at: number, reward: 'hints' | 'time']
+  | ['k', opened: number, cells: string];
+
 export interface Game extends Setup {
   values: Board;
   /** A full board that agrees with every visible digit. Locked boxes in it may still change. */
@@ -45,8 +59,8 @@ export interface Game extends Setup {
   keys: number;
   hints: number;
   mistakes: number;
-  /** Mistakes that still count against the next one. A key takes one off. */
-  streak: number;
+  /** The rules this game is played by. Runs from before the three chances have none. */
+  rules: number;
   secondsLeft: number;
   /** Seconds of play so far, without pauses. -1 when it isn't known (a game from version 0.1). */
   elapsed: number;
@@ -54,11 +68,14 @@ export interface Game extends Setup {
   started: boolean;
   extraTimeUsed: boolean;
   over: boolean;
+  log: LogEntry[];
+  /** The server's number for this run: '' before it is asked for, '-' without one. */
+  run: string;
 }
 
 export type PlaceResult =
   | { kind: 'ignored' }
-  | { kind: 'wrong'; clash: boolean; penalty: number }
+  | { kind: 'wrong'; clash: boolean }
   | { kind: 'placed' }
   | { kind: 'key'; closed: number; opened: number }
   | { kind: 'won'; closed: number }
@@ -68,15 +85,16 @@ export const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes < 3
 /** Against the clock, boxes reach full difficulty at this many keys, and by then a key adds less time. */
 const RAMP_KEYS = 18;
 export const rampedDifficulty = (keys: number) => Math.min(1, keys / RAMP_KEYS);
-/** Seconds that the key with this number adds: 18 at first, 8 at full difficulty, then slowly less, so every run ends. */
+/** Endless only. Seconds that the key with this number adds: 18 at first, 8 at full difficulty, then slowly less, so every run ends. */
 export const keySeconds = (key: number) =>
   Math.max(3, Math.round(key <= RAMP_KEYS ? 18 - 10 * rampedDifficulty(key) : 8 - (key - RAMP_KEYS) / 6));
 
 /** The board's own random numbers. Drawn afresh for each move, so a reload changes nothing. */
 const rndOf = (g: Game) => boardRnd(g.seed, g.values, g.keys);
 
-/** Seconds a mistake costs: 5, then 10, 15 and so on. Every key takes one step off, so guessing doesn't pay. */
-export const mistakeSeconds = (streak: number) => 5 * streak;
+export const CURRENT_RULES = 2;
+/** Mistakes left before the run ends, or null where they don't end it. */
+export const chancesLeft = (g: Game) => (g.seconds ? Math.max(0, RULES.chances - g.mistakes) : null);
 
 /** A start board with four locked boxes, on which some box can be finished. */
 export function makeStart(perBox: number, rnd: Rnd): string {
@@ -104,8 +122,8 @@ export function startGame(setup: Setup): Game {
   if (!solution) throw new Error('This start board has no solution');
   return {
     ...setup, values, solution, locked, mine: [], notes: {}, lastDigits: {},
-    keys: 0, hints: RULES.hints, mistakes: 0, streak: 0, secondsLeft: setup.seconds, elapsed: 0,
-    started: false, extraTimeUsed: false, over: false,
+    keys: 0, hints: RULES.hints, mistakes: 0, rules: CURRENT_RULES, secondsLeft: setup.seconds, elapsed: 0,
+    started: false, extraTimeUsed: false, over: false, log: [], run: '',
   };
 }
 
@@ -145,7 +163,12 @@ export function toggleNote(g: Game, cell: number, digit: number): boolean {
   return true;
 }
 
-export function place(g: Game, cell: number, digit: number): PlaceResult {
+const at = (g: Game) => Math.round(Math.max(0, g.elapsed) * 10) / 10;
+export function logVideo(g: Game, reward: 'hints' | 'time'): void {
+  if (g.seconds) g.log.push(['v', at(g), reward]);
+}
+
+export function place(g: Game, cell: number, digit: number, hinted = false): PlaceResult {
   if (!canPlay(g, cell)) return { kind: 'ignored' };
   g.started = true;
   if (g.solution[cell] !== digit) {
@@ -158,14 +181,14 @@ export function place(g: Game, cell: number, digit: number): PlaceResult {
     }
     if (!other) {
       g.mistakes++;
-      g.streak++;
-      const penalty = g.seconds ? mistakeSeconds(g.streak) : 0;
-      g.secondsLeft -= penalty;
-      return { kind: 'wrong', clash: PEERS[cell].some((p) => g.values[p] === digit), penalty };
+      if (chancesLeft(g) === 0) g.over = true;
+      if (g.seconds) g.log.push(['x', at(g)]);
+      return { kind: 'wrong', clash: PEERS[cell].some((p) => g.values[p] === digit) };
     }
     g.solution = other;
   }
   g.values[cell] = digit;
+  if (g.seconds) g.log.push([hinted ? 'h' : 'd', at(g), cell, digit]);
   g.mine.push(cell);
   delete g.notes[cell];
   for (const p of PEERS[cell]) if (g.notes[p]) g.notes[p] = g.notes[p].filter((x) => x !== digit);
@@ -174,8 +197,7 @@ export function place(g: Game, cell: number, digit: number): PlaceResult {
   if (!BOX_CELLS[box].every((i) => g.values[i])) return { kind: 'placed' };
 
   g.keys++;
-  g.streak = Math.max(0, g.streak - 1);
-  if (!g.goal) g.secondsLeft += keySeconds(g.keys);
+  if (g.mode === 'endless') g.secondsLeft += keySeconds(g.keys);
   if (g.goal && g.keys >= g.goal) {
     g.over = true;
     return { kind: 'won', closed: box };
@@ -185,6 +207,7 @@ export function place(g: Game, cell: number, digit: number): PlaceResult {
     g.over = true;
     return { kind: 'stuck', closed: box };
   }
+  if (g.seconds) g.log.push(['k', opened, BOX_CELLS[opened].map((i) => g.values[i]).join('')]);
   return { kind: 'key', closed: box, opened };
 }
 
@@ -194,7 +217,7 @@ export function useHint(g: Game): { cell: number; digit: number; result: PlaceRe
   const next = nextDeduction(g.values, new Set(g.locked));
   if (!next) return null;
   g.hints--;
-  return { cell: next[0], digit: next[1], result: place(g, next[0], next[1]) };
+  return { cell: next[0], digit: next[1], result: place(g, next[0], next[1], true) };
 }
 
 /** How many different ways of opening each locked box are weighed. */

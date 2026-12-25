@@ -1,0 +1,10 @@
+# Cloudflare Pages. The build command (npm run build) is set in the dashboard.
+# CONTACT_EMAIL, shown on the privacy page, is a secret there too: it stays out of this repository.
+name = "sudokeys"
+compatibility_date = "2026-12-25"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sudokeys"
+database_id = "bc1fbf4b-f807-4f44-8927-de5e3b0344d0"
