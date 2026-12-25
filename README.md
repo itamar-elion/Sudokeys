@@ -30,7 +30,7 @@ What is in it:
 - **Pro:** hidden until it can be bought (monthly, yearly, a free first week). The menu shows it once
   `store.available` in `src/purchases.ts` is true.
 - **Combo and XP (app only):** the first key gives 10 XP, and each one that follows closely gives 10 more
-  than the last, up to 50. A mistake, or 14 to 30 seconds without a key, takes the combo down a step. Few mistakes add
+  than the last, up to 50. A mistake, or 10 to 20 seconds without a key, takes the combo down a step. Few mistakes add
   to the total. XP never touches the shared tables.
 - **Ranks and skins (app only):** XP raises the player's rank. Each rank up to the 17th opens a lock:
   a way of writing digits, then a board, in turn. Any digits go with any board, and a locked skin can

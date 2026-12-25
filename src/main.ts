@@ -902,7 +902,8 @@ setInterval(() => {
   const passed = Math.min(1, (now - lastTick) / 1000);
   lastTick = now;
   if (blocked() || document.hidden || game.mode === 'guide') return;
-  if (game.combo && (game.seconds ? game.started : selected >= 0)) {
+  // The time to keep a combo runs from the moment of the key, whether or not a cell is picked.
+  if (game.combo) {
     if (comboTick(game.combo, passed, comboSeconds(game))) say(t('comboDown'));
     drawCombo();
   }
