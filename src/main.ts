@@ -9,6 +9,7 @@ import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelGoal, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { nickname } from './nickname';
+import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds } from './native';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
 import { addRun, bestKeys, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveDaily, saveGame, saveProgress, savedGame, topRuns } from './storage';
@@ -17,7 +18,8 @@ const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The app has levels, videos and Pro. The site has none of them. */
 const inApp = pickEdition(import.meta.env.VITE_EDITION, location.search) === 'app';
-const ads = demoAds;
+const ads = inPhoneApp ? phoneAds : demoAds;
+document.body.classList.toggle('phone', inPhoneApp);
 const store = noStore;
 
 let game: Game; // set once the page starts, at the bottom of this file
@@ -141,6 +143,11 @@ function showMenu(): void {
   panel('Sudokeys', t('about'), actions);
   const foot = Object.assign(document.createElement('p'), { className: 'quiet', textContent: inApp ? '' : `${t('appComing')} ` });
   foot.append(Object.assign(document.createElement('a'), { textContent: t('privacy'), href: `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}` }));
+  if (hasAdChoices()) {
+    const b = Object.assign(document.createElement('button'), { className: 'link', textContent: t('adChoices') });
+    b.onclick = openAdChoices;
+    foot.append(' · ', b);
+  }
   $('panel').append(foot);
   $('panel').classList.add('menu');
 }
@@ -447,6 +454,7 @@ function flyKey(closed: number, opened: number): void {
 async function show(result: PlaceResult, cell: number, digit: number): Promise<void> {
   if (result.kind === 'ignored') return;
   if (result.kind === 'wrong') {
+    buzz('wrong');
     const why = t(result.clash ? 'clash' : 'unfit', { d: digit });
     say(why);
     const e = $('c' + cell);
@@ -471,6 +479,7 @@ async function show(result: PlaceResult, cell: number, digit: number): Promise<v
   }
   // The state has already moved on, so the finished box is completed on screen by hand.
   const previousBest = progress().times[game.level];
+  buzz(result.kind === 'won' ? 'win' : 'key');
   const box = $('b' + result.closed);
   const last = $('c' + cell);
   last.textContent = String(digit);
@@ -561,7 +570,8 @@ async function earnReward(): Promise<boolean> {
   const left = document.createElement('p');
   const body = document.createElement('div');
   body.append(left, bar);
-  panel(ads.real ? '' : t('adDemo'), '', [], body);
+  bar.hidden = ads.real;
+  panel(t(ads.real ? 'adLoading' : 'adDemo'), '', [], body);
   return ads.rewarded((done, seconds) => {
     fill.style.width = `${done * 100}%`;
     if (!ads.real) left.textContent = t('adLeft', { n: seconds });

@@ -1,0 +1,26 @@
+{
+  "name": "sudokeys-app",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "typecheck": "tsc",
+    "eas-build-post-install": "cd .. && npm ci --include=dev --no-audit --no-fund && npm run app-html"
+  },
+  "dependencies": {
+    "expo": "^58.1.5",
+    "expo-haptics": "~58.0.8",
+    "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
+    "expo-status-bar": "~58.0.6",
+    "react": "^19.3.0",
+    "react-native": "^0.88.2",
+    "react-native-google-mobile-ads": "^17.6.1",
+    "react-native-webview": "^14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -17,3 +17,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: iPhone app
+        run: npm run app-html && cd mobile && npm ci --no-audit --no-fund && npm run typecheck

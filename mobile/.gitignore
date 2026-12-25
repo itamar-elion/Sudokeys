@@ -1,0 +1,9 @@
+node_modules
+.expo
+dist
+ios
+android
+src/game.ts
+*.p8
+*.p12
+*.mobileprovision

@@ -1,0 +1,69 @@
+/**
+ * Google AdMob. Google's own test videos play unless a build is given real units, so nobody in a test version
+ * can create false traffic. Requests are non-personalised, so Apple's tracking question isn't needed.
+ */
+import { Platform } from 'react-native';
+import mobileAds, {
+  AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, RewardedAd, RewardedAdEventType, TestIds,
+} from 'react-native-google-mobile-ads';
+
+const OWN_UNIT = Platform.OS === 'ios' ? process.env.EXPO_PUBLIC_ADMOB_REWARDED_IOS : process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID;
+const UNIT = OWN_UNIT || TestIds.REWARDED;
+const LOAD_MS = 15_000;
+
+let ready: Promise<boolean> | null = null;
+let choices = false;
+export const offersAdChoices = () => choices;
+
+/** Asks for consent where the law wants it, then starts the library. False when no advert may be asked for. */
+export function prepareAds(): Promise<boolean> {
+  ready ??= (async () => {
+    try {
+      await AdsConsent.gatherConsent();
+    } catch {
+      // Offline, or no consent message is set up at AdMob yet. The answer below decides.
+    }
+    try {
+      const info = await AdsConsent.getConsentInfo();
+      choices = info.privacyOptionsRequirementStatus === AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+      // Test videos carry no personal data to Google's advertisers.
+      if (!info.canRequestAds && UNIT !== TestIds.REWARDED) return false;
+      await mobileAds().initialize();
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  // A failed start, such as without a connection, is tried again at the next video.
+  void ready.then((ok) => { if (!ok) ready = null; });
+  return ready;
+}
+
+export async function showAdChoices(): Promise<void> {
+  await AdsConsent.showPrivacyOptionsForm().catch(() => {});
+}
+
+/** One video. True only once Google says the reward was earned. */
+export async function showRewarded(): Promise<boolean> {
+  if (!(await prepareAds())) return false;
+  return new Promise((resolve) => {
+    const ad = RewardedAd.createForAdRequest(UNIT, { requestNonPersonalizedAdsOnly: true });
+    let earned = false;
+    const done = (result: boolean) => {
+      clearTimeout(timer);
+      stop.forEach((f) => f());
+      resolve(result);
+    };
+    const timer = setTimeout(() => done(false), LOAD_MS);
+    const stop = [
+      ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
+        clearTimeout(timer);
+        ad.show().catch(() => done(false));
+      }),
+      ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => { earned = true; }),
+      ad.addAdEventListener(AdEventType.CLOSED, () => done(earned)),
+      ad.addAdEventListener(AdEventType.ERROR, () => done(false)),
+    ];
+    ad.load();
+  });
+}

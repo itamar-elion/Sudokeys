@@ -89,3 +89,19 @@ data cleared counts as a new player.
   `localStorage['sudokeys-dev-pro'] = '1'`; a build can't.
 - **The two-board mode,** where locked boxes swap to a second board that is revealed at the end. In a
   first simulation almost every game got stuck near the end, so its rules need more work.
+
+## The iPhone app
+
+`mobile/` is an Expo app that shows the app edition in a web view, from a page that is built into it, so it plays
+without a connection. `src/native.ts` and `mobile/App.tsx` are the two ends of the line between them: vibration,
+sharing, a copy of what is saved, and AdMob's rewarded videos. Google's test videos play unless a build is given
+`EXPO_PUBLIC_ADMOB_REWARDED_IOS`.
+
+```
+npm run app-html                       # puts the game in mobile/src/game.ts (a build at Expo does this by itself)
+cd mobile && npm ci && npx expo start  # needs a development build, because of the ad library
+```
+
+**TestFlight, only when the owner asks:** at expo.dev, Workflows, `testflight.yml`. The first build has to be made from a
+computer, to sign in to Apple: in `mobile`, `npx eas-cli@latest build --platform ios --profile production --auto-submit`.
+The app's number at App Store Connect then goes into `mobile/eas.json`, as `submit.production.ios.ascAppId`.
