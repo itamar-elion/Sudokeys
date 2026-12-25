@@ -27,7 +27,8 @@ What is in it:
 - **First visit:** one marked box to finish on a practice board, which can be skipped.
 - **Hints:** three per game. After that, a rewarded video gives two more. When the endless clock runs
   out, a video gives one extra minute, once per game.
-- **Pro:** the screen is there (monthly, yearly, a free first week), but nothing can be bought yet.
+- **Pro:** hidden until it can be bought (monthly, yearly, a free first week). The menu shows it once
+  `store.available` in `src/purchases.ts` is true.
 - **Sharing:** the result of any finished game goes out through the phone's share sheet, or to the
   clipboard on a computer.
 - Hebrew and English, light and dark, phone and keyboard.
