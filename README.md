@@ -103,6 +103,5 @@ npm run app-html                       # puts the game in mobile/src/game.ts (a 
 cd mobile && npm ci && npx expo start  # needs a development build, because of the ad library
 ```
 
-**TestFlight, only when the owner asks:** at expo.dev, Workflows, `testflight.yml`. The first build has to be made from a
-computer, to sign in to Apple: in `mobile`, `npx eas-cli@latest build --platform ios --profile production --auto-submit`.
-The app's number at App Store Connect then goes into `mobile/eas.json`, as `submit.production.ios.ascAppId`.
+**TestFlight, only when the owner asks:** at expo.dev, Workflows, `testflight.yml`, on `dev`. Expo holds the signing and
+the App Store Connect key, and builds from GitHub, so no computer is needed.
