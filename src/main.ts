@@ -72,7 +72,7 @@ function drawStats(): void {
   $('l1').textContent = t(timed ? 'time' : 'level');
   $('stat1').classList.toggle('low', timed && seconds < 30);
   $('v2').textContent = game.goal ? `${game.keys}/${game.goal}` : game.mode === 'endless' ? `${game.keys}/${chase()}` : String(game.keys);
-  $('l2').textContent = t(game.locks ? 'boxes' : 'keys');
+  $('l2').textContent = t('keys');
   const chances = chancesLeft(game);
   $('v3').textContent = chances === null ? String(game.mistakes) : '●'.repeat(chances) + '○'.repeat(RULES.chances - chances);
   if (chances === null) $('v3').removeAttribute('aria-label');
@@ -610,6 +610,26 @@ function showWin(previousBest: number | undefined, xp: Award | null): void {
   panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), withLock(actions), body);
 }
 
+/** With no lock left to open, the key flies up to the others at the top. */
+function collectKey(closed: number): void {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  flight?.end();
+  const box = $('b' + closed).getBoundingClientRect();
+  const wrap = $('wrap').getBoundingClientRect();
+  const count = $('v2').getBoundingClientRect();
+  const half = (wrap.width * 0.15) / 2;
+  const at = (r: DOMRect) => `translate(${r.left + r.width / 2 - wrap.left - half}px,${r.top + r.height / 2 - wrap.top - half}px)`;
+  $('key').animate(
+    [
+      { transform: `${at(box)} scale(.4)`, opacity: 1 },
+      { transform: `${at(box)} scale(1.3)`, opacity: 1, offset: 0.35 },
+      { transform: `${at(count)} scale(.5)`, opacity: 1 },
+    ],
+    { duration: 750, easing: 'ease-in-out' },
+  );
+  $('v2').animate([{ transform: 'none' }, { transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 300, delay: 700 });
+}
+
 /** The key flies from the finished box to the one it opens. Meanwhile the rest of the board can be played. */
 function flyKey(closed: number, opened: number): void {
   // The key is 15% of the board wide, so one board width is 666% of the key.
@@ -689,7 +709,8 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
     scoreKey(result.closed, hinted);
     buzz('key');
     saveGame(game);
-    say(t('boxDone'));
+    say(t('key'));
+    collectKey(result.closed);
     draw();
     const box = $('b' + result.closed);
     box.classList.add('done');
