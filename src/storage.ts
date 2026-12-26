@@ -48,6 +48,8 @@ export const saveProgress = (p: Progress) => write('progress', p);
 /** A game saved by version 0.1 has no seed or goal of its own. It is finished under the rules it was started with. */
 export function upgradeGame(g: (Partial<Game> & Pick<Game, 'values' | 'level' | 'keys'>) | null): Game | null {
   if (!g || g.values?.length !== 81 || g.over) return null;
+  // Levels used to be about collecting keys. One that was saved then can't go on, so it starts again.
+  if ((g.mode ? g.mode === 'level' : g.level) && !g.locks) return null;
   // Runs from before the shared tables have no log, so they stay on the device.
   // Those also start the three chances with a clean count.
   if (g.mode) {
@@ -56,11 +58,8 @@ export function upgradeGame(g: (Partial<Game> & Pick<Game, 'values' | 'level' | 
   }
   return {
     ...(g as Game),
-    mode: g.level ? 'level' : 'endless', day: '', seed: 1, start: '',
-    goal: g.level ? 3 + Math.floor((g.level - 1) / 2) : 0,
-    difficulty: g.level ? 0.1 : null,
-    seconds: g.level ? 0 : 180,
-    elapsed: -1, rules: CURRENT_RULES, mistakes: g.level ? g.mistakes ?? 0 : 0, log: [], run: '-',
+    mode: 'endless', day: '', seed: 1, start: '', goal: 0, difficulty: null, seconds: 180,
+    elapsed: -1, rules: CURRENT_RULES, mistakes: 0, log: [], run: '-',
   };
 }
 /** Each kind of game has a place of its own, so that playing another kind doesn't lose it. */

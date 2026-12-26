@@ -26,8 +26,9 @@ export interface Combo {
 }
 export const newCombo = (): Combo => ({ step: 0, left: 0, row: 0, best: 0, xp: 0 });
 
-/** Harder boxes get longer. */
-export const comboSeconds = (g: Pick<Game, 'difficulty' | 'keys'>) => 10 + 10 * (g.difficulty ?? rampedDifficulty(g.keys));
+/** Harder boxes get longer. In a level, many boxes are close to done, so there is less time for each. */
+export const comboSeconds = (g: Pick<Game, 'difficulty' | 'keys' | 'locks'>) =>
+  g.locks ? 6 + 12 * (g.difficulty ?? 0) : 10 + 10 * (g.difficulty ?? rampedDifficulty(g.keys));
 
 /** A finished box. One that a hint finished counts, but doesn't raise the combo. Returns the XP it gave. */
 export function comboKey(c: Combo, seconds: number, hinted = false): number {

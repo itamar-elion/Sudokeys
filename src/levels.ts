@@ -9,11 +9,11 @@ export const WORLDS = LEVELS / WORLD_SIZE;
 export const DAILIES = daily.length;
 export const worldOf = (level: number) => Math.ceil(level / WORLD_SIZE);
 export const firstLevel = (world: number) => (world - 1) * WORLD_SIZE + 1;
-export const levelGoal = (level: number) => levels[level - 1].goal;
+export const levelLocks = (level: number) => levels[level - 1].locks.length;
 
 export function levelSetup(level: number): Setup {
-  const { goal, difficulty, start } = levels[level - 1];
-  return { mode: 'level', level, day: '', seed: level, goal, difficulty, seconds: 0, start };
+  const { difficulty, locks, start } = levels[level - 1];
+  return { mode: 'level', level, day: '', seed: level, goal: 9, difficulty, seconds: 0, start, locks };
 }
 
 /** YYYY-MM-DD on the player's own calendar. */

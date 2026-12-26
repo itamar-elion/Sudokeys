@@ -1,7 +1,8 @@
 # Sudokeys
 
-Sudoku where every solved box is a key. Four of the nine boxes are locked. Finish an open box and it
-locks itself, while another one opens with new digits.
+Sudoku where every solved box is a key. In a level it opens a lock on the way to solving the whole board.
+Against the clock four of the nine boxes are always locked: finish an open box and it locks itself, while
+another one opens with new digits. That can go on for ever, on any board.
 
 There are two editions of the one game:
 
@@ -11,7 +12,10 @@ There are two editions of the one game:
 
 What is in it:
 
-- **Levels:** 200 levels in 10 worlds of 20, with no countdown. Each has a set number of keys. Fewer
+- **Levels:** 200 levels in 10 worlds of 20, with no countdown. Each is one sudoku with one solution, and
+  the whole board has to be solved. Some of its boxes are locked: one in the first world, five in the last.
+  Every finished box opens the next lock. Logic alone solves each level, so none gets stuck, and a digit
+  that can't be ruled out until a lock opens is no mistake. Fewer
   mistakes earn more stars, and the solving time shows once the level is won, next to the best one so
   far. Worlds 1 and 2 follow each other. From world 3 on, a finished world is followed by a day's wait
   before the next one opens, or a video opens it at once.

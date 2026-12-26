@@ -6,7 +6,7 @@ import { pickEdition } from './edition';
 import { BOXES, BOX_CELLS, CELLS, PEERS, boxOf } from './engine';
 import { RULES, chancesLeft, endlessSetup, guideGame, keySeconds, logVideo, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
 import { currentLang, initLang, setLang, t } from './i18n';
-import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelGoal, levelSetup, localDay, worldOf } from './levels';
+import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelLocks, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { nickname } from './nickname';
 import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, tellScheme } from './native';
@@ -72,7 +72,7 @@ function drawStats(): void {
   $('l1').textContent = t(timed ? 'time' : 'level');
   $('stat1').classList.toggle('low', timed && seconds < 30);
   $('v2').textContent = game.goal ? `${game.keys}/${game.goal}` : game.mode === 'endless' ? `${game.keys}/${chase()}` : String(game.keys);
-  $('l2').textContent = t('keys');
+  $('l2').textContent = t(game.locks ? 'boxes' : 'keys');
   const chances = chancesLeft(game);
   $('v3').textContent = chances === null ? String(game.mistakes) : '●'.repeat(chances) + '○'.repeat(RULES.chances - chances);
   if (chances === null) $('v3').removeAttribute('aria-label');
@@ -227,7 +227,7 @@ function showWorld(world = 0): void {
       const b = document.createElement('button');
       b.append(String(n), Object.assign(document.createElement('small'), { textContent: p.stars[n] ? starText(p.stars[n]) : '' }));
       b.disabled = !levelOpen(n, p, now, pro);
-      b.setAttribute('aria-label', t('levelLabel', { n, k: levelGoal(n) }));
+      b.setAttribute('aria-label', t('levelLabel', { n, k: levelLocks(n) }));
       b.onclick = () => start(levelSetup(n));
       grid.append(b);
     }
@@ -351,7 +351,7 @@ function askForget(): void {
 
 // ---------- play ----------
 const intro = () => say(
-  game.mode === 'guide' ? t('guideFill') : game.mode === 'level' ? t('introLevel', { n: game.goal }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless', { n: RULES.dailySeconds / 60 }),
+  game.mode === 'guide' ? t('guideFill') : game.mode === 'level' ? t('introLevel') : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless', { n: RULES.dailySeconds / 60 }),
 );
 
 function play(g: Game): void {
@@ -392,7 +392,7 @@ let afterGuide: () => void = showMenu;
 function startGuide(): void {
   const before = game;
   afterGuide = before && !before.over ? () => resumeGame(before) : home;
-  const guide = guideGame(levelSetup(1));
+  const guide = guideGame(inApp ? levelSetup(1) : dailySetup(localDay()));
   target = guide.box;
   play(guide.game);
 }
@@ -673,11 +673,27 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
     busy = false;
     return endRun(why);
   }
+  if (result.kind === 'early') {
+    sound('digit');
+    say(t('early'));
+    return saveGame(game);
+  }
   if (result.kind === 'placed') {
-    say('');
+    say(result.free ? t('free') : '');
     sound('digit');
     saveGame(game);
     draw();
+    return;
+  }
+  if (result.kind === 'box') {
+    scoreKey(result.closed, hinted);
+    buzz('key');
+    saveGame(game);
+    say(t('boxDone'));
+    draw();
+    const box = $('b' + result.closed);
+    box.classList.add('done');
+    setTimeout(() => box.classList.remove('done'), 700);
     return;
   }
   // The state has already moved on, so the finished box is completed on screen by hand.
@@ -692,7 +708,7 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
   drawStats();
   if (result.kind === 'key') {
     saveGame(game);
-    say(game.mode === 'endless' ? t('keyTime', { n: keySeconds(game.keys) }) : t('key'));
+    say(game.mode === 'endless' ? t('keyTime', { n: keySeconds(game.keys) }) : game.locks && !game.locked.length ? t('allUnlocked') : t('key'));
     const best = bestKeys();
     if (game.mode === 'endless' && best >= 3) {
       if (game.keys > best && !recordSaid) {
@@ -721,33 +737,20 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
   }
   busy = true;
   saveGame(game);
-  let xp: Award | null = null;
-  if (result.kind === 'won') {
-    count('level_win');
-    if (game.level % WORLD_SIZE === 0) count('world_done');
-    const again = !!progress().stars[game.level];
-    xp = award(game, again);
-    sound('win');
-    saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
-    say(t('lastKey'));
-    await wait(700);
-    if (!store.isPro()) await ads.afterLevel(game.level);
-  } else if (game.mode === 'endless') addRun(game.keys);
-  else if (game.mode === 'daily') saveDaily(game.day, game);
-  if (result.kind === 'stuck') {
-    award(game);
-    void endRunOnline(game);
-  }
+  count('level_win');
+  if (game.level % WORLD_SIZE === 0) count('world_done');
+  const again = !!progress().stars[game.level];
+  const xp = award(game, again);
+  sound('win');
+  saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
+  say(t('boardDone'));
+  await wait(700);
+  if (!store.isPro()) await ads.afterLevel(game.level);
   if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
   box.classList.remove('done');
   busy = false;
   draw();
-  if (result.kind === 'won') showWin(previousBest, xp);
-  if (result.kind === 'stuck') {
-    const { mode, level } = game;
-    const again: Action[] = mode === 'daily' ? [] : [[t('again'), () => start(mode === 'level' ? levelSetup(level) : endlessSetup()), true]];
-    panel(t('stuck'), t('stuckWhy'), [...again, [t('menu'), showMenu]]);
-  }
+  showWin(previousBest, xp);
 }
 
 function enter(digit: number): void {

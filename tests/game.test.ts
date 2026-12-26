@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOX_CELLS, CELLS, PEERS, UNITS, moves, boardRnd, boxOf, candidates, solveRetry, type Board, type Rnd } from '../src/engine';
+import { BOX_CELLS, CELLS, PEERS, UNITS, moves, boardRnd, boxOf, candidates, solveRetry, unsettled, type Board, type Rnd } from '../src/engine';
 import { RULES, chancesLeft, endlessSetup, guideGame, keySeconds, place, starsFor, startGame, useHint, type Game } from '../src/game';
-import { DAILIES, LEVELS, WORLDS, dailyIndex, dailySetup, levelSetup, localDay } from '../src/levels';
+import { DAILIES, LEVELS, WORLDS, dailyIndex, dailySetup, levelLocks, levelSetup, localDay } from '../src/levels';
 import { insertRun, upgradeGame, upgradeProgress } from '../src/storage';
 
 const seeded = (seed: number): Rnd => boardRnd(seed, []);
@@ -30,23 +30,46 @@ function playOne(g: Game, rnd: Rnd) {
 }
 
 describe('levels', () => {
-  it('are ten worlds of twenty, each getting harder', () => {
+  it('are ten worlds of twenty, with more locks and more to fill in', () => {
     expect([LEVELS, WORLDS]).toEqual([200, 10]);
-    expect(levelSetup(1)).toMatchObject({ goal: 3, seconds: 0 });
-    expect(levelSetup(200).goal).toBeGreaterThan(levelSetup(181).goal);
-    expect(levelSetup(181).goal).toBeGreaterThan(levelSetup(1).goal);
+    const empty = (n: number) => [...levelSetup(n).start].filter((d) => d === '0').length;
+    expect(Array.from({ length: 20 }, (_, k) => levelLocks(k + 1))).toEqual(Array(20).fill(1));
+    expect([levelLocks(21), levelLocks(200)]).toEqual([2, 5]);
+    expect([empty(1), empty(200)]).toEqual([18, 52]);
+    for (let n = 2; n <= 200; n++) expect(empty(n)).toBeGreaterThan(empty(n - 1) - 8);
   });
-  it('can all be won, in a random order of play', () => {
+  it('are sudokus that logic alone solves, in any order, and every finished box opens a lock', () => {
     for (let level = 1; level <= LEVELS; level++) {
       const rnd = seeded(5000 + level);
       const g = startGame(levelSetup(level));
+      const locks = g.locked.length;
+      expect(isFull(g.solution)).toBe(true);
       while (!g.over) {
-        expectSound(g);
-        expect(playOne(g, rnd).kind).toMatch(/placed|key|won/);
+        const { kind } = playOne(g, rnd);
+        expect(kind).toMatch(/placed|key|box|won/);
+        expect(g.locked).toHaveLength(Math.max(0, locks - g.keys));
+        for (const i of CELLS) if (g.locked.includes(boxOf(i))) expect(g.values[i]).toBe(0);
       }
-      expect(g.keys).toBe(g.goal);
+      expect(g.values).toEqual(g.solution);
+      expect([g.keys, g.mistakes]).toEqual([9, 0]);
     }
   }, 60_000);
+  it('have no mistake where the board cannot tell yet', () => {
+    let early = 0;
+    for (let level = 100; level <= 200; level += 10) {
+      const g = startGame(levelSetup(level));
+      const open = unsettled(g.values, new Set(g.locked));
+      for (const cell of open) {
+        const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => d !== g.solution[cell] && (candidates(g.values, cell) >> (d - 1)) & 1);
+        if (!wrong) continue;
+        expect(place(g, cell, wrong)).toEqual({ kind: 'early' });
+        early++;
+      }
+      expect(g.mistakes).toBe(0);
+      expect(g.values.every((d) => !d || d > 0)).toBe(true);
+    }
+    expect(early).toBeGreaterThan(20);
+  });
   it('go the same way for the same moves, and after a reload', () => {
     const [a, b] = [startGame(levelSetup(150)), startGame(levelSetup(150))];
     let copy = b;
@@ -150,7 +173,11 @@ describe('placing digits', () => {
         if (g.values[cell] || g.locked.includes(boxOf(cell)) || BOX_CELLS[boxOf(cell)].filter((i) => !g.values[i]).length < 2) continue;
         const other = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => d !== g.solution[cell] && (candidates(g.values, cell) >> (d - 1)) & 1);
         if (!other) continue;
-        if (place(g, cell, other).kind === 'placed') accepted++;
+        const result = place(g, cell, other);
+        if (result.kind === 'placed') {
+          expect(result.free).toBe(true);
+          accepted++;
+        }
         expectSound(g);
         break;
       }
@@ -173,7 +200,10 @@ it('keeps the ten best runs, best first', () => {
 
 it('carries on games and stars from version 0.1', () => {
   const values = Array(81).fill(0);
-  expect(upgradeGame({ level: 5, keys: 2, values })).toMatchObject({ mode: 'level', goal: 5, difficulty: 0.1, seconds: 0 });
+  // Levels were played by other rules until each became one sudoku.
+  expect(upgradeGame({ level: 5, keys: 2, values })).toBeNull();
+  expect(upgradeGame({ ...startGame(levelSetup(5)), locks: undefined })).toBeNull();
+  expect(upgradeGame(startGame(levelSetup(5)))).toMatchObject({ level: 5, goal: 9 });
   expect(upgradeGame({ level: 0, keys: 2, values })).toMatchObject({ mode: 'endless', goal: 0, seconds: 180 });
   // A run from before the three chances gets all of them. A level keeps its count.
   const before = { ...startGame(dailySetup('2027-01-01')), rules: undefined, mistakes: 5 } as unknown as Game;
@@ -184,12 +214,14 @@ it('carries on games and stars from version 0.1', () => {
   expect(upgradeProgress(null, stars, 77)).toEqual({ stars, times: {}, finishedAt: { 1: 77 }, opened: [] });
 });
 
-it('starts the guide two digits away from a key, and lets the game go on after it', () => {
-  const { game, box } = guideGame(levelSetup(1));
-  expect(BOX_CELLS[box].filter((i) => !game.values[i])).toHaveLength(2);
-  game.hints = 2;
-  useHint(game);
-  expect(useHint(game)?.result).toMatchObject({ kind: 'key', closed: box });
+it('starts the guide two digits away from a key, in a level and against the clock', () => {
+  for (const setup of [levelSetup(1), dailySetup('2027-01-01')]) {
+    const { game, box } = guideGame(setup);
+    expect(BOX_CELLS[box].filter((i) => !game.values[i])).toHaveLength(2);
+    game.hints = 2;
+    useHint(game);
+    expect(useHint(game)?.result).toMatchObject({ kind: 'key', closed: box });
+  }
 });
 
 it('makes keys worth less and less time, but never nothing', () => {
