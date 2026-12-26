@@ -204,6 +204,38 @@ export function canFinishBox(board: Board, locked: ReadonlySet<number>): boolean
   return false;
 }
 
+/** The empty cells of the open boxes that plain logic never gets to, however far it goes. None means no guessing. */
+export function unsettled(board: Board, locked: ReadonlySet<number>): number[] {
+  const g = [...board];
+  const masks = masksOf(g);
+  for (let moved = true; moved; ) {
+    moved = false;
+    for (const i of CELLS) {
+      const m = masks[i];
+      if (!m || m & (m - 1) || locked.has(boxOf(i))) continue;
+      fill(g, masks, i, digitOf(m));
+      moved = true;
+    }
+    for (const u of UNITS) {
+      let once = 0;
+      let twice = 0;
+      for (const i of u) {
+        twice |= once & masks[i];
+        once |= masks[i];
+      }
+      const single = once & ~twice;
+      if (!single) continue;
+      for (const i of u) {
+        const bit = masks[i] & single;
+        if (!bit || bit & (bit - 1) || locked.has(boxOf(i))) continue;
+        fill(g, masks, i, digitOf(bit));
+        moved = true;
+      }
+    }
+  }
+  return CELLS.filter((i) => !g[i] && !locked.has(boxOf(i)));
+}
+
 /** Rough seconds it takes to spot a digit of each kind when it is the only one on the board. */
 const SPOT = [0, 1.2, 3.5, 8, 10];
 /** An estimate of how long an average player needs to finish the next box. Infinity when plain logic can't. */

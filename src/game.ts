@@ -1,6 +1,6 @@
 /** Rules of Sudokeys. Plain serialisable state; the UI owns the clock and all drawing. */
 import {
-  BOXES, BOX_CELLS, CELLS, PEERS, boardRnd, boxOf, canFinishBox, candidates, effort, nextDeduction, shuffle, solve, solveRetry,
+  BOXES, BOX_CELLS, CELLS, PEERS, boardRnd, boxOf, canFinishBox, candidates, effort, nextDeduction, shuffle, solve, solveRetry, unsettled,
   type Board, type Rnd,
 } from './engine';
 
@@ -28,14 +28,19 @@ export interface Setup {
   /** The daily challenge's date, or ''. */
   day: string;
   seed: number;
-  /** Keys that win the game, or 0 to play until the clock runs out. */
+  /** Finished boxes that win the game (all nine in a level), or 0 to play until the clock runs out. */
   goal: number;
   /** How hard the boxes that open are, from 0 to 1. Null for harder and harder as the keys add up. */
   difficulty: number | null;
   /** 0 for no clock. */
   seconds: number;
-  /** 81 digits, 0 for empty. Locked boxes are entirely empty. */
+  /** 81 digits, 0 for empty. Against the clock, the boxes that are entirely empty are locked. */
   start: string;
+  /**
+   * Levels only. A level is one sudoku with one solution, and these of its boxes are locked at first, in the
+   * order they open. `start` has their clues too.
+   */
+  locks?: number[];
 }
 
 /**
@@ -80,10 +85,14 @@ export interface Game extends Setup {
 export type PlaceResult =
   | { kind: 'ignored' }
   | { kind: 'wrong'; clash: boolean }
-  | { kind: 'placed' }
+  /** `free`: against the clock, where another digit would have been just as good. */
+  | { kind: 'placed'; free?: true }
   | { kind: 'key'; closed: number; opened: number }
-  | { kind: 'won'; closed: number }
-  | { kind: 'stuck'; closed: number };
+  /** Levels only: a finished box when no lock is left. */
+  | { kind: 'box'; closed: number }
+  /** Levels only: a digit that can't be told from others yet. */
+  | { kind: 'early' }
+  | { kind: 'won'; closed: number };
 
 export const starsFor = (mistakes: number) => (mistakes === 0 ? 3 : mistakes < 3 ? 2 : 1);
 /** Against the clock, boxes reach full difficulty at this many keys, and by then a key adds less time. */
@@ -121,8 +130,9 @@ export function makeStart(perBox: number, rnd: Rnd): string {
 
 export function startGame(setup: Setup): Game {
   const values = [...setup.start].map(Number);
-  const locked = BOXES.filter((b) => BOX_CELLS[b].every((i) => !values[i]));
+  const locked = setup.locks ? [...setup.locks] : BOXES.filter((b) => BOX_CELLS[b].every((i) => !values[i]));
   const solution = solveRetry(values, boardRnd(setup.seed, values), 50);
+  for (const b of locked) for (const i of BOX_CELLS[b]) values[i] = 0;
   if (!solution) throw new Error('This start board has no solution');
   return {
     ...setup, values, solution, locked, mine: [], notes: {}, lastDigits: {},
@@ -172,9 +182,27 @@ export function logVideo(g: Game, reward: 'hints' | 'time'): void {
   if (g.seconds) g.log.push(['v', at(g), reward]);
 }
 
+/** Could another digit go in this cell too? Against the clock, boxes that are still locked change to fit. */
+function isFree(g: Game, cell: number, digit: number): boolean {
+  if (g.locks || !unsettled(g.values, new Set(g.locked)).includes(cell)) return false;
+  const others = candidates(g.values, cell) & ~(1 << (digit - 1));
+  return [1, 2, 3, 4, 5, 6, 7, 8, 9].some((d) => {
+    if (!((others >> (d - 1)) & 1)) return false;
+    const trial = [...g.values];
+    trial[cell] = d;
+    return !!solve(trial, rndOf(g));
+  });
+}
+
 export function place(g: Game, cell: number, digit: number, hinted = false): PlaceResult {
   if (!canPlay(g, cell)) return { kind: 'ignored' };
   g.started = true;
+  if (g.locks && g.solution[cell] !== digit) {
+    // The digit may look right as long as the clues that rule it out are behind a lock. That is no mistake.
+    if ((candidates(g.values, cell) >> (digit - 1)) & 1 && unsettled(g.values, new Set(g.locked)).includes(cell)) return { kind: 'early' };
+    g.mistakes++;
+    return { kind: 'wrong', clash: PEERS[cell].some((p) => g.values[p] === digit) };
+  }
   if (g.solution[cell] !== digit) {
     // Another digit is fine too, as long as the visible board can still be completed.
     let other: Board | null = null;
@@ -191,6 +219,7 @@ export function place(g: Game, cell: number, digit: number, hinted = false): Pla
     }
     g.solution = other;
   }
+  const free = isFree(g, cell, digit);
   g.values[cell] = digit;
   if (g.seconds) g.log.push([hinted ? 'h' : 'd', at(g), cell, digit]);
   g.mine.push(cell);
@@ -198,7 +227,7 @@ export function place(g: Game, cell: number, digit: number, hinted = false): Pla
   for (const p of PEERS[cell]) if (g.notes[p]) g.notes[p] = g.notes[p].filter((x) => x !== digit);
 
   const box = boxOf(cell);
-  if (!BOX_CELLS[box].every((i) => g.values[i])) return { kind: 'placed' };
+  if (!BOX_CELLS[box].every((i) => g.values[i])) return free ? { kind: 'placed', free } : { kind: 'placed' };
 
   g.keys++;
   if (g.mode === 'endless') g.secondsLeft += keySeconds(g.keys);
@@ -206,11 +235,14 @@ export function place(g: Game, cell: number, digit: number, hinted = false): Pla
     g.over = true;
     return { kind: 'won', closed: box };
   }
-  const opened = swapBox(g, box);
-  if (opened === null) {
-    g.over = true;
-    return { kind: 'stuck', closed: box };
+  if (g.locks) {
+    // The finished box stays, and its key opens the next lock.
+    const next = g.locked.shift();
+    if (next === undefined) return { kind: 'box', closed: box };
+    for (const i of BOX_CELLS[next]) g.values[i] = Number(g.start[i]);
+    return { kind: 'key', closed: box, opened: next };
   }
+  const opened = swapBox(g, box);
   if (g.seconds) g.log.push(['k', opened, BOX_CELLS[opened].map((i) => g.values[i]).join('')]);
   return { kind: 'key', closed: box, opened };
 }
@@ -237,7 +269,7 @@ const CHANGED = 3;
  * box is tried with several solutions, each with as few clues as still let some box be finished, and
  * the opening that asks for the wanted effort is taken.
  */
-function swapBox(g: Game, finished: number): number | null {
+function swapBox(g: Game, finished: number): number {
   const rnd = rndOf(g);
   const board = [...g.values];
   g.lastDigits[finished] = BOX_CELLS[finished].map((i) => g.values[i]);
@@ -256,8 +288,9 @@ function swapBox(g: Game, finished: number): number | null {
     locked.delete(box);
     const last = g.lastDigits[box];
     for (let k = 0; k < TRIES; k++) {
-      const solution = solve(visible, rnd);
-      if (!solution) continue;
+      // The solution at hand always fits, if the search for another one gives up. So a game can't get stuck:
+      // whatever the board, the last empty cell of a new box can be worked out.
+      const solution = solve(visible, rnd) ?? g.solution;
       const values = [...board];
       for (const i of cells) values[i] = solution[i];
       let clues = 9;
@@ -268,14 +301,12 @@ function swapBox(g: Game, finished: number): number | null {
         if (canFinishBox(values, locked)) clues--;
         else values[i] = solution[i];
       }
-      if (clues === 9) continue;
       openings.push({
         box, values, solution, locked, effort: effort(values, locked),
         fresh: !last || cells.filter((i, n) => solution[i] !== last[n]).length >= CHANGED,
       });
     }
   }
-  if (!openings.length) return null;
   const fresh = openings.filter((o) => o.fresh);
   const pool = (fresh.length ? fresh : openings).sort((a, b) => a.effort - b.effort);
   const pick = pool[Math.round((g.difficulty ?? rampedDifficulty(g.keys)) * (pool.length - 1))];
