@@ -3,7 +3,7 @@ import { mirror } from './native';
 import { CURRENT_RULES, type Game, type Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
-import { noCollection, type Collection } from './skins';
+import { upgradeCollection, type Collection } from './sets';
 
 export interface Run { keys: number; at: number }
 export interface DailyResult { keys: number; mistakes: number }
@@ -75,9 +75,7 @@ export const savedGame = (mode: Exclude<Mode, 'guide'>) => upgradeGame(read<Game
 export function saveGame(g: Game): void {
   if (g.mode === 'guide') return;
   write(SLOTS[g.mode], g.over ? null : g);
-  write('last', g.mode);
 }
-export const lastMode = () => read<Exclude<Mode, 'guide'>>('last', 'level');
 
 /** Someone who has never played here gets the short guide, once. */
 export const needsGuide = () =>
@@ -119,6 +117,12 @@ export function mayAskReview(now: number): boolean {
   write('review', now);
   return true;
 }
+/** An advert between levels: never on a player's first day, and never within half an hour of the one before. */
+export function mayShowAd(now: number): boolean {
+  if (daysPlayed() < 2 || now - read('advert', 0) < 30 * 60_000) return false;
+  write('advert', now);
+  return true;
+}
 export function noteVisit(day: string): 'first' | 'nextDay' | 'afterWeek' | 'other' | null {
   const v = read<{ first: string; last: string; days?: number } | null>('visits', null);
   if (v?.last === day) return null;
@@ -128,7 +132,7 @@ export function noteVisit(day: string): 'first' | 'nextDay' | 'afterWeek' | 'oth
   return days === 1 ? 'nextDay' : days === 7 ? 'afterWeek' : 'other';
 }
 
-export const collection = (): Collection => ({ ...noCollection(), ...read<Partial<Collection>>('collection', {}) });
+export const collection = (): Collection => upgradeCollection(read<Partial<Collection>>('collection', {}), Object.keys(progress().stars).length);
 export const saveCollection = (c: Collection) => write('collection', c);
 export const soundOn = () => read('sound', true);
 export const saveSound = (on: boolean) => write('sound', on);

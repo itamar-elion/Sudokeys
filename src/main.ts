@@ -1,6 +1,8 @@
 import '@fontsource-variable/rubik';
 import './style.css';
+import './sets.css';
 import { demoAds } from './ads';
+import { lockSvg, sceneSvg } from './art';
 import { beginRun, count, deleteScores, endRunOnline, getTable, sendCounts, sendPending, type Table } from './api';
 import { duelQuery, readDuel, type Duel } from './duel';
 import { pickEdition } from './edition';
@@ -13,10 +15,10 @@ import { nickname } from './nickname';
 import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, tellScheme } from './native';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
-import { BOARDS, LOOKS, digitHtml, digitText, isOpen, kindOf, openedBy, rankFor, type BoardLook, type Digits, type Kind, type Look } from './skins';
-import { setSound, sound } from './sound';
+import { OFFERS, PARTS, SETS, buy, daysLeft, digitText, forSale, goal, inSeason, loot, missing, news, owns, partPrice, setPrice, type Loot, type Part, type SetId } from './sets';
+import { setSound, sound, wakeSound } from './sound';
 import { XP, comboDrop, comboKey, comboSeconds, comboTick, gameXp, newCombo, rankOf } from './xp';
-import { addRun, bestKeys, collection, dailyResults, daysPlayed, mayAskReview, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveCollection, saveDaily, saveGame, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
+import { addRun, bestKeys, collection, dailyResults, daysPlayed, mayAskReview, mayShowAd, guideSeen, moveOldLevel, needsGuide, noteVisit, progress, saveCollection, saveDaily, saveGame, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -35,36 +37,107 @@ let busy = false;
 let flight: { closed: number; opened: number; end: () => void } | null = null;
 /** The box that the first-time guide points at. */
 let target = -1;
-/** A skin that is still locked, tried for one game. */
-let trial: Look | null = null;
+/** A set that isn't the player's yet, tried for one game. */
+let trial: SetId | null = null;
+/** Where the player is. The menu and the shop are places of their own, away from the board. */
+let at: 'lobby' | 'shop' | 'play' = 'lobby';
 /** Set once this run has passed the record. */
 let recordSaid = false;
-const worn = (kind: Kind): Look => (trial && kindOf(trial) === kind ? trial : collection()[kind]);
-const skin = () => (inApp ? worn('digits') : 'classic') as Digits;
-const boardLook = () => (inApp ? worn('board') : 'plain') as BoardLook;
+const worn = (part: Part): SetId => (inApp ? trial ?? collection().on[part] : 'classic');
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const comboOf = (g: Game) => (g.combo ??= newCombo());
-const panelOpen = () => !$('panel').hidden;
+const panelOpen = () => !$('veil').hidden;
 /** Whether a video can give more hints or time in this game. */
 const videoHelps = () => inApp && game.mode !== 'daily';
-const blocked = () => busy || panelOpen() || game.over;
+const blocked = () => at !== 'play' || busy || closing || panelOpen() || game.over;
+
+// ---------- places ----------
+const COIN = '<svg class="coin" viewBox="0 0 60 60" aria-hidden="true"><path d="M22 6a16 16 0 1 0 5 31l5 5h6v6h6v6h11V43L37 26A16 16 0 0 0 22 6Zm-4 9a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z" fill="#ffb400" stroke="#2b1a00" stroke-width="3" fill-rule="evenodd"/></svg>';
+function goTo(place: typeof at): void {
+  at = place;
+  for (const id of ['lobby', 'shop', 'play'] as const) $(id).hidden = id !== place;
+  clearInterval(showcase);
+  if (place !== 'play') trial = null;
+  dress();
+  if (place === 'lobby') drawLobby();
+  if (place === 'shop') openShop();
+}
+/** The door of the lock in use closes over the screen, and opens on the next place. */
+let closing = false;
+function through(then: () => void): void {
+  if (closing) return;
+  closePanel();
+  const gate = $('gate');
+  if (still()) return then();
+  closing = true;
+  gate.className = 'closing';
+  gate.innerHTML = lockSvg(worn('lock'), 'on shut');
+  gate.hidden = false;
+  sound('shut');
+  setTimeout(() => {
+    then();
+    const next = worn('lock');
+    gate.innerHTML = lockSvg(next);
+    setTimeout(() => {
+      gate.className = '';
+      closing = false;
+      gate.firstElementChild!.classList.add('on');
+      sound(`open-${next}`, 1, 0.6);
+      setTimeout(() => { if (!closing) { gate.hidden = true; gate.replaceChildren(); } }, 1700);
+    }, 140);
+  }, 480);
+}
+const toLobby = () => (at === 'play' ? through(() => goTo('lobby')) : closePanel());
+/** The way out of a panel: to the menu, or just back to it. */
+const out = (): Action => [t(at === 'play' ? 'menu' : 'back'), toLobby];
 
 // ---------- board ----------
-const LOCK = `<div class="door"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M41 48v-8a9 9 0 0 1 18 0v8" fill="none" stroke="currentColor" stroke-width="5"/><rect x="35" y="47" width="30" height="24" rx="5" fill="currentColor"/><circle cx="50" cy="59" r="3.5" fill="var(--lock)"/></svg></div>`;
-$('board').innerHTML = BOX_CELLS.map(
-  (cells, b) => `<div class="box" id="b${b}">${cells.map((i) => `<button class="cell" id="c${i}" data-cell="${i}"></button>`).join('')}${LOCK}</div>`,
-).join('');
-const face = (d: number, s = skin()) => digitHtml(d, s, currentLang());
-/** Puts the skin in use on the board and the digit keys. */
+$('board').innerHTML = `<div>${BOX_CELLS.map(
+  (cells, b) => `<div class="box" id="b${b}">${cells.map((i) => `<button class="cell" id="c${i}" data-cell="${i}"></button>`).join('')}</div>`,
+).join('')}</div>`;
+const DARK_SKIES: SetId[] = ['classic', 'pirates', 'sea', 'ice', 'space', 'magic'];
+/** Puts the sets in use on everything. */
 function dress(): void {
-  const s = skin();
-  $('board').className = $('pad').className = `skin-${s}`;
-  for (const b of BOARDS) document.body.classList.toggle(`board-${b}`, b === boardLook());
-  tellScheme(getComputedStyle(document.body).colorScheme);
-  $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button class="d${d}" data-digit="${d}" aria-label="${d}">${face(d, s)}</button>`).join('');
+  const digits = worn('digits');
+  for (const set of SETS) document.body.classList.toggle(`board-${set}`, set === worn('board'));
+  $('board').className = `digits-${digits}`;
+  $('pad').className = `pad digits-${digits}`;
+  // On the menu the clock of the phone is over the sky of the scene.
+  tellScheme(at === 'lobby' ? (DARK_SKIES.includes(worn('board')) ? 'dark' : 'light') : getComputedStyle(document.body).colorScheme);
+  $('pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-digit="${d}" aria-label="${d}">${digitText(d, digits)}</button>`).join('');
+  for (const b of BOXES) {
+    $('b' + b).querySelector('.lk')?.remove();
+    $('b' + b).insertAdjacentHTML('beforeend', lockSvg(worn('lock')));
+  }
+  doors.clear();
+}
+/** Which boxes are seen open. A box that isn't here yet takes its place without a show. */
+const doors = new Map<number, boolean>();
+function setDoor(b: number, open: boolean): void {
+  const was = doors.get(b);
+  if (was === open) return;
+  doors.set(b, open);
+  const lock = $('b' + b).querySelector('.lk')!;
+  lock.classList.remove('on', 'shut', 'gone');
+  if (was === undefined || still()) return void lock.classList.toggle('gone', open);
+  void lock.getBoundingClientRect(); // starts the drawing over
+  if (!open) return lock.classList.add('on', 'shut');
+  lock.classList.add('on');
+  sound(`open-${worn('lock')}`, 1, 0.8);
+  setTimeout(() => { if (doors.get(b)) lock.classList.add('gone'); }, 1700);
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const say = (text: string) => ($('msg').textContent = text);
+let toastTimer = 0;
+/** Over the board, or for a moment at the bottom of any other place. */
+function say(text: string): void {
+  if (at === 'play') return void ($('msg').textContent = text);
+  $('toast').textContent = text;
+  $('toast').hidden = !text;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { $('toast').hidden = true; }, 3000);
+}
+const PAUSE = '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1h5v18H2zM11 1h5v18h-5z" fill="currentColor"/></svg>';
 
 function drawStats(): void {
   const seconds = Math.max(0, Math.ceil(game.secondsLeft));
@@ -82,7 +155,9 @@ function drawStats(): void {
   $('l3').textContent = t(chances === null ? 'mistakes' : 'chances');
   $('hint').textContent = game.hints > 0 || !videoHelps() ? t('hint', { n: game.hints }) : t('moreHints');
   $('notes').textContent = t('notes');
-  $('pause').textContent = t(game.mode === 'guide' ? 'skip' : 'pause');
+  if (game.mode === 'guide') $('pause').textContent = t('skip');
+  else $('pause').innerHTML = PAUSE;
+  $('pause').setAttribute('aria-label', t(game.mode === 'guide' ? 'skip' : 'pause'));
   document.body.classList.toggle('guide', game.mode === 'guide');
   // The guide shows the top row of the game that comes after it, so that it is already familiar.
   if (game.mode === 'guide' && !inApp) {
@@ -92,7 +167,6 @@ function drawStats(): void {
     $('v3').setAttribute('aria-label', t('chancesLeft', { n: RULES.chances }));
     $('l3').textContent = t('chances');
   } else if (game.mode === 'guide') $('v1').textContent = '1';
-  $('menu').textContent = t('menu');
 }
 
 /** The next number of keys worth reaching in Endless: breaking the record, or a round number. */
@@ -120,7 +194,7 @@ function draw(): void {
   const digit = selected >= 0 ? game.values[selected] : 0;
   const inFlight = (b: number) => flight?.closed === b || flight?.opened === b;
   for (const b of BOXES) {
-    if (!inFlight(b)) $('b' + b).classList.toggle('open', !game.locked.includes(b));
+    if (!inFlight(b)) setDoor(b, !game.locked.includes(b));
     $('b' + b).classList.toggle('target', b === target);
   }
   // A digit that every open box already has is not needed for now.
@@ -135,7 +209,6 @@ function draw(): void {
     const notes = game.notes[i];
     e.disabled = locked;
     e.className = 'cell';
-    if (d) e.classList.add(`d${d}`);
     if (game.mine.includes(i)) e.classList.add('mine');
     if (!locked) {
       if (i === selected) e.classList.add('selected');
@@ -143,7 +216,7 @@ function draw(): void {
       else if (selected >= 0 && PEERS[selected].includes(i)) e.classList.add('peer');
     }
     e.setAttribute('aria-label', locked ? t('locked') : t('cell', { r: Math.floor(i / 9) + 1, c: (i % 9) + 1, v: d || t('empty') }));
-    if (d || !notes?.length) e.innerHTML = d ? face(d) : '';
+    if (d || !notes?.length) e.textContent = d ? digitText(d, worn('digits')) : '';
     else e.innerHTML = `<small>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((x) => `<span>${notes.includes(x) ? x : ''}</span>`).join('')}</small>`;
   }
   $('notes').setAttribute('aria-pressed', String(notesOn));
@@ -151,53 +224,112 @@ function draw(): void {
 
 // ---------- panels ----------
 type Action = [label: string, run: () => void, primary?: boolean];
-function panel(title: string, text: string, actions: Action[], body?: Node): void {
+function panel(title: string, text: string, actions: Action[], body?: Node, set?: SetId): void {
   const p = $('panel');
   const h = document.createElement('h2');
   h.textContent = title;
   const about = document.createElement('p');
   about.textContent = text;
   about.hidden = !text;
-  p.className = 'panel';
+  p.className = `panel${set ? ` board-${set}` : ''}`;
   p.replaceChildren(h, about, ...(body ? [body] : []));
+  // The main thing to do has a line of its own, and the others go in pairs.
+  const others = actions.filter(([, , primary]) => !primary).length;
+  let k = 0;
   for (const [label, run, primary] of actions) {
     const b = document.createElement('button');
     b.textContent = label;
     if (primary) b.className = 'primary';
+    else if (others - k++ > 1 || others % 2 === 0) b.className = 'half';
     b.onclick = run;
     p.append(b);
   }
-  p.hidden = false;
+  $('veil').hidden = false;
   p.scrollTop = 0;
+  p.focus({ preventScroll: true });
 }
-const closePanel = (): void => { $('panel').hidden = true; };
+const closePanel = (): void => { $('veil').hidden = true; };
 const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
-function showMenu(): void {
-  const actions: Action[] = [
-    ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
-    [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), () => showScores()],
-    ...(offersPro() ? [[t('pro'), showPro] as Action] : []),
-    ...(inApp ? [[toOpen() ? t('shopMenu', { n: toOpen() }) : t('shop'), openLock] as Action] : []),
-    [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); dress(); intro(); draw(); showMenu(); }],
-  ];
-  if (!game.over) actions.push([t('resume'), closePanel]);
-  panel('Sudokeys', t('about'), actions);
-  const foot = Object.assign(document.createElement('p'), { className: 'quiet', textContent: inApp ? '' : `${t('appComing')} ` });
-  foot.append(Object.assign(document.createElement('a'), { textContent: t('privacy'), href: `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}` }));
+const ICONS = {
+  daily: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v5M16 2v5"/>',
+  endless: '<path d="M7 8c-6 0-6 8 0 8 5 0 5-8 10-8s6 8 0 8c-5 0-5-8-10-8Z"/>',
+  shop: '<path d="M4 11v9h16v-9M2 10l3-6h14l3 6c0 3-4 3-5 0-1 3-4 3-5 0-1 3-4 3-5 0-1 3-5 3-5 0Z"/>',
+  scores: '<path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v5M8 21h8"/>',
+};
+const make = (tag: string, className: string, html = '') => Object.assign(document.createElement(tag), { className, innerHTML: html });
+
+/** The menu: a place in the style of the board, with the door to the next game in the middle. */
+function drawLobby(): void {
+  const lobby = $('lobby');
+  const c = collection();
+  lobby.innerHTML = sceneSvg(worn('board'), 'xMidYMax');
+  const inside = lobby.appendChild(make('div', 'in'));
+  const top = inside.appendChild(make('div', 'top'));
   if (inApp) {
-    const b = Object.assign(document.createElement('button'), { className: 'link', textContent: t(soundOn() ? 'soundOn' : 'soundOff') });
-    b.onclick = () => { saveSound(!soundOn()); setSound(soundOn()); b.textContent = t(soundOn() ? 'soundOn' : 'soundOff'); sound('key'); };
-    foot.append(' · ', b);
+    const { rank, have, need } = rankOf(c.xp);
+    top.append(make('div', 'chip', `<span>${t('rank', { n: rank })}</span><span class="progress"><i style="width:${(have / need) * 100}%"></i></span>`));
+    const purse = top.appendChild(make('button', 'chip', `<span>${c.coins}</span>${COIN}`));
+    purse.setAttribute('aria-label', t('myKeys', { n: c.coins }));
+    purse.onclick = () => goTo('shop');
   }
-  if (hasAdChoices()) {
-    const b = Object.assign(document.createElement('button'), { className: 'link', textContent: t('adChoices') });
-    b.onclick = openAdChoices;
-    foot.append(' · ', b);
-  }
-  $('panel').append(foot);
-  $('panel').classList.add('menu');
+  const title = inside.appendChild(make('h1', '', 'Sudokeys'));
+  title.dir = 'ltr';
+  const [label, goIn] = nextGame();
+  const door = inside.appendChild(make('button', '', `${lockSvg(worn('lock'))}<b></b>`));
+  door.id = 'enter';
+  door.querySelector('b')!.textContent = label;
+  door.onclick = goIn;
+  const ways = inside.appendChild(make('nav', 'ways'));
+  const way = (icon: keyof typeof ICONS, text: string, run: () => void, note = '', badge = 0) => {
+    const b = ways.appendChild(make('button', '', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">${ICONS[icon]}</svg><span></span>`));
+    b.querySelector('span')!.textContent = text;
+    if (note) b.append(Object.assign(document.createElement('small'), { textContent: note }));
+    if (badge) b.append(Object.assign(document.createElement('span'), { className: 'new', textContent: String(badge) }));
+    b.onclick = run;
+  };
+  const done = dailyResults()[localDay()];
+  const open = (mode: 'daily' | 'endless') => { const g = savedGame(mode); return g?.started && (mode !== 'daily' || g.day === localDay()) ? t('goOn') : ''; };
+  if (inApp) way('daily', t('daily'), showDaily, done ? '✓' : open('daily'));
+  way('endless', t('endlessShort'), playEndless, open('endless'));
+  if (inApp) way('shop', t('shop'), () => goTo('shop'), '', news(c).length);
+  else way('scores', t('scores'), () => showScores());
+  const more = inside.appendChild(make('div', 'more'));
+  if (!inApp) more.append(Object.assign(document.createElement('p'), { textContent: t('appComing') }));
+  const small = (text: string, run: () => void) => { const b = more.appendChild(make('button', '')); b.textContent = text; b.onclick = run; };
+  if (inApp) small(t('levels'), () => showWorld());
+  if (inApp) small(t('scores'), () => showScores());
+  small(t('settings'), showSettings);
 }
+/** What the big door leads to. */
+function nextGame(): [label: string, run: () => void] {
+  if (!inApp) return [t('daily'), showDaily];
+  const saved = savedGame('level');
+  if (saved?.started) return [t('goOnLevel', { n: saved.level }), () => enterGame(saved)];
+  const next = nextLevel(progress(), Date.now(), store.isPro());
+  return next ? [t('levelN', { n: next }), () => start(levelSetup(next))] : [t('worldsWait'), () => showWorld()];
+}
+
+function showSettings(): void {
+  const actions: Action[] = [
+    [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); drawLobby(); showSettings(); }],
+    ...(inApp ? [soundAction(showSettings)] : []),
+    [t('howTo'), () => through(startGuide)],
+    ...(offersPro() ? [[t('pro'), showPro] as Action] : []),
+    ...(hasAdChoices() ? [[t('adChoices'), openAdChoices] as Action] : []),
+    [t('back'), closePanel],
+  ];
+  panel(t('settings'), '', actions);
+  const foot = $('panel').appendChild(make('p', 'quiet'));
+  foot.append(Object.assign(document.createElement('a'), { textContent: t('privacy'), href: `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}` }));
+}
+const soundAction = (then: () => void): Action => [t(soundOn() ? 'soundOn' : 'soundOff'), () => {
+  saveSound(!soundOn());
+  setSound(soundOn());
+  wakeSound(worn('lock'));
+  sound('key');
+  then();
+}];
 
 /** Without a number: the world the player is in, or the one they are waiting for. */
 function showWorld(world = 0): void {
@@ -222,15 +354,16 @@ function showWorld(world = 0): void {
   step(t('worldNext'), forward ? '‹' : '›', world + 1);
 
   const state = worldState(world, p, now, pro);
-  const actions: Action[] = [[t('menu'), showMenu]];
+  const actions: Action[] = [out()];
   if (state.kind === 'open') {
     const grid = body.appendChild(Object.assign(document.createElement('div'), { className: 'levels' }));
     for (let n = firstLevel(world); n < firstLevel(world) + WORLD_SIZE; n++) {
       const b = document.createElement('button');
       b.append(String(n), Object.assign(document.createElement('small'), { textContent: p.stars[n] ? starText(p.stars[n]) : '' }));
       b.disabled = !levelOpen(n, p, now, pro);
+      if (!b.disabled && !p.stars[n]) b.className = 'now';
       b.setAttribute('aria-label', t('levelLabel', { n, k: levelLocks(n) }));
-      b.onclick = () => start(levelSetup(n));
+      b.onclick = () => pickLevel(n);
       grid.append(b);
     }
   } else {
@@ -243,6 +376,16 @@ function showWorld(world = 0): void {
     if (offersPro()) actions.splice(-1, 0, [t('pro'), showPro]);
   }
   panel(t('world', { n: world }), '', actions, body);
+}
+
+/** A level that is under way goes on, and giving it up for another one is never by accident. */
+function pickLevel(n: number): void {
+  const saved = savedGame('level');
+  if (saved?.level === n) return enterGame(saved);
+  if (!saved?.started) return start(levelSetup(n));
+  panel(t('leaveSure'), `${t('levelN', { n: saved.level })}. ${lostKeys(saved)}`, [
+    [t('goOnLevel', { n: saved.level }), () => enterGame(saved), true], [t('levelN', { n }), () => start(levelSetup(n))], out(),
+  ]);
 }
 
 async function openWorld(world: number): Promise<void> {
@@ -261,10 +404,10 @@ const offersPro = () => inApp && store.available;
 
 function showPro(): void {
   count('pro_open');
-  if (store.isPro()) return panel(t('proOn'), t('proAbout'), [[t('menu'), showMenu]]);
+  if (store.isPro()) return panel(t('proOn'), t('proAbout'), [out()]);
   const buy = (plan: Plan) => () => void store.buy(plan).then((ok) => { showPro(); if (!ok) say(t('buyFailed')); });
   const actions: Action[] = [[t('monthly'), buy('monthly')], [t('yearly'), buy('yearly'), true]];
-  actions.push([t('restore'), () => void store.restore().then(showPro)], [t('menu'), showMenu]);
+  actions.push([t('restore'), () => void store.restore().then(showPro)], out());
   const about = Object.assign(document.createElement('p'), { textContent: t('proTrial') });
   panel(t('pro'), t('proAbout'), actions, about);
 }
@@ -278,18 +421,17 @@ function showDaily(): void {
   const day = localDay();
   const done = dailyResults()[day];
   if (done) {
-    const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
+    const actions: Action[] = [[t('endless'), playEndless], out()];
     if (done.keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: done.keys }), true));
     return panel(t('dailyDone'), `${t('collected', { n: done.keys })}. ${t('dailyNext')}`, actions, sharedTable(getTable('daily', day)));
   }
-  if (game?.mode === 'daily' && game.day === day && !game.over) return closePanel();
   const saved = savedGame('daily');
-  if (saved?.day === day) return resumeGame(saved);
+  if (saved?.day === day) return enterGame(saved);
   start(dailySetup(day));
 }
 /** A challenge left unfinished on an earlier day counts as far as it got. */
 function closeOldDaily(): void {
-  if (game?.mode === 'daily' && !game.over) return; // still being played past midnight
+  if (at === 'play' && game?.mode === 'daily' && !game.over) return; // still being played past midnight
   const saved = savedGame('daily');
   if (!saved || saved.day === localDay()) return;
   saveDaily(saved.day, saved);
@@ -332,7 +474,7 @@ function showScores(mode: 'daily' | 'endless' = 'daily'): void {
   const body = document.createElement('div');
   const tabs = body.appendChild(Object.assign(document.createElement('div'), { className: 'tabs' }));
   for (const m of ['daily', 'endless'] as const) {
-    const b = tabs.appendChild(Object.assign(document.createElement('button'), { textContent: t(m === 'daily' ? 'today' : 'endlessShort') }));
+    const b = tabs.appendChild(Object.assign(document.createElement('button'), { className: 'tab', textContent: t(m === 'daily' ? 'today' : 'endlessShort') }));
     b.setAttribute('aria-pressed', String(m === mode));
     b.onclick = () => showScores(m);
   }
@@ -344,7 +486,7 @@ function showScores(mode: 'daily' | 'endless' = 'daily'): void {
       ? makeTable(['', t('keys'), t('date')], runs.map((x, i) => ({ cells: [i + 1, x.keys, new Date(x.at).toLocaleDateString(currentLang(), { day: 'numeric', month: 'short' })] })))
       : Object.assign(document.createElement('p'), { textContent: t('noScores') }));
   }
-  panel(t('scores'), '', [[t('menu'), showMenu], [t('forget'), askForget]], body);
+  panel(t('scores'), '', [out(), [t('forget'), askForget]], body);
 }
 function askForget(): void {
   const forget = () => void deleteScores().then(() => { showScores(); say(t('forgotten')); }, () => { showScores(); say(t('forgetFailed')); });
@@ -357,8 +499,6 @@ const intro = () => say(
 );
 
 function play(g: Game): void {
-  // Every kind of game waits in its own place.
-  if (game) saveGame(game);
   flight?.end();
   game = g;
   recordSaid = game.keys > bestKeys();
@@ -368,30 +508,45 @@ function play(g: Game): void {
   intro();
   draw();
 }
-const start = (setup: Setup) => {
-  if (trial) { trial = null; dress(); }
-  play(startGame(setup));
-};
+/** Into a game, or back to one. */
+function enterGame(g: Game, set: SetId | null = null): void {
+  through(() => {
+    goTo('play');
+    trial = set;
+    dress();
+    const goesOn = g.started;
+    play(g);
+    if (set) say(t('trying', { s: t(`set_${set}`) }));
+    if (goesOn && g.seconds) pause();
+  });
+}
+const start = (setup: Setup, set: SetId | null = null) => enterGame(startGame(setup), set);
 /** Goes back to an unfinished run or ends it for a new one. Without one, starts. */
 const freshRun = () => runFrom(Math.floor(Math.random() * 2 ** 31));
 function playEndless(): void {
-  const run = game.mode === 'endless' && !game.over ? game : savedGame('endless');
+  const run = savedGame('endless');
   if (!run) return start(freshRun());
-  const resume = () => { if (run === game) closePanel(); else play(run); };
-  if (!run.started) return resume();
+  if (!run.started) return enterGame(run);
   panel(t('runOpen'), t('collected', { n: run.keys }), [
-    [t('resume'), resume, true], [t('newRun'), () => { award(run); closeRun(run); void endRunOnline(run); count('endless_end'); start(freshRun()); }], [t('menu'), showMenu],
+    [t('resume'), () => enterGame(run), true], [t('newRun'), () => { dropRun(run); start(freshRun()); }], out(),
   ]);
+}
+/** Ends a run from the menu. It counts as far as it got. */
+function dropRun(run: Game): void {
+  award(run);
+  closeRun(run);
+  void endRunOnline(run);
+  count('endless_end');
 }
 /** A friend's link: the same start, and their keys to beat. It never ends a run that is under way without asking. */
 function offerDuel(duel: Duel): void {
   const run = savedGame('endless');
   panel(t('duelTitle'), t('duelAbout', { n: duel.keys }), [
     [t('duelPlay'), () => {
-      if (run?.started) { award(run); closeRun(run); void endRunOnline(run); }
-      play({ ...startGame(runFrom(duel.seed)), duel: duel.keys });
+      if (run?.started) dropRun(run);
+      enterGame({ ...startGame(runFrom(duel.seed)), duel: duel.keys });
     }, true],
-    [t('menu'), showMenu],
+    out(),
   ]);
 }
 /** Ends an endless run, with its keys counted. */
@@ -402,11 +557,10 @@ function closeRun(run: Game): void {
 }
 
 /** The first time, and from the menu: one box to finish, on a board that doesn't count. */
-let afterGuide: () => void = showMenu;
+let afterGuide: () => void = toLobby;
 function startGuide(): void {
-  const before = game;
-  afterGuide = before && !before.over ? () => resumeGame(before) : home;
-  const guide = guideGame(inApp ? levelSetup(1) : dailySetup(localDay()));
+  goTo('play');
+  const guide = guideGame(inApp ? levelSetup(11) : dailySetup(localDay()));
   target = guide.box;
   play(guide.game);
 }
@@ -417,11 +571,6 @@ function endGuide(): void {
   guideSeen();
   afterGuide();
 }
-function resumeGame(g: Game): void {
-  if (g !== game) play(g);
-  if (g.seconds && g.started) pause();
-}
-
 const shareAction = (text: string, primary = false, label = t('share'), query = '', then = () => {}): Action => [label, () => void shareText(text, query).then((r) => {
   if (r === 'shared' || r === 'copied') count('share');
   if (r === 'copied') say(t('copied'));
@@ -470,158 +619,203 @@ function endRun(mistake = ''): void {
   if (isBest && keys >= 5) maybeAskReview();
   const xp = award(game);
   const body = document.createElement('div');
-  if (xp) body.append(xpBlock(xp, isBest || mode !== 'endless' || best - keys > 3 || !keys ? '' : t(best - keys ? 'nearRecord' : 'nearRecord1', { n: best - keys + 1 })));
+  if (xp) body.append(lootBlock(xp, isBest || mode !== 'endless' || best - keys > 3 || !keys ? '' : t(best - keys ? 'nearRecord' : 'nearRecord1', { n: best - keys + 1 })));
   body.append(table);
   if (mode === 'daily') {
     saveDaily(day, game);
-    const actions: Action[] = [[t('endless'), playEndless], [t('menu'), showMenu]];
+    const actions: Action[] = [[t('endless'), playEndless], out()];
     if (keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: keys }), true));
-    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${collected}. ${t('dailyNext')}`, withLock(actions), body);
+    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${collected}. ${t('dailyNext')}`, actions, body);
   }
   closeRun(game);
   const why = t(mistake ? 'outOfChances' : game.secondsLeft > 0 ? 'runOver' : 'timeUp');
   const against = duel ? `. ${t(keys > duel ? 'duelWon' : keys === duel ? 'duelEven' : 'duelLost', { n: duel })}` : '';
-  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}${against}`, withLock([
+  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}${against}`, [
     [t('newGame'), () => start(freshRun()), true],
     ...(keys ? [duelAction(game)] : []),
-    [t('scores'), () => showScores('endless')], [t('menu'), showMenu],
-  ]), body);
+    [t('scores'), () => showScores('endless')], out(),
+  ], body);
 }
 
-// ---------- XP and skins ----------
-/** How many locks a new rank has opened that the player hasn't seen yet. */
-const toOpen = () => {
-  const c = collection();
-  let n = 0;
-  for (let r = c.seen + 1; r <= rankOf(c.xp).rank && openedBy(r); r++) n++;
-  return n;
-};
-interface Award { got: number; before: number; combo: number; comboBest: boolean; again: boolean }
-/** Counts a finished game's XP, once. */
+// ---------- what a game was worth ----------
+interface Award { got: number; before: number; combo: number; comboBest: boolean; again: boolean; loot: Loot }
+/** Counts a finished game's XP and keys, once. */
 function award(g: Game, again = false): Award | null {
   if (!inApp || !g.combo) return null;
   const { best } = g.combo;
   const got = gameXp(g, g.combo, again);
+  const keys = loot(g, again);
   g.combo = undefined;
-  if (!got) return null;
+  if (!got && !keys.total) return null;
   const c = collection();
-  saveCollection({ ...c, xp: c.xp + got, bestCombo: Math.max(c.bestCombo, best) });
-  return { got, before: c.xp, combo: best, comboBest: best > c.bestCombo && best > 2, again };
+  saveCollection({ ...c, xp: c.xp + got, coins: c.coins + keys.total, bestCombo: Math.max(c.bestCombo, best) });
+  return { got, before: c.xp, combo: best, comboBest: best > c.bestCombo && best > 2, again, loot: keys };
 }
-const SMALL_LOCK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="3.5" y="8.5" width="13" height="9.5" rx="2.5" fill="currentColor"/></svg>';
-const GOLD_KEY = $('key').outerHTML.replace('id="key"', 'class="gold"');
-/** What the game was worth, and the way to the next rank. */
-function xpBlock(a: Award, near: string): HTMLElement {
-  const add = (tag: string, className: string, text: string) => box.appendChild(Object.assign(document.createElement(tag), { className, textContent: text }));
-  const box = Object.assign(document.createElement('div'), { className: 'xp' });
-  const now = rankOf(a.before + a.got);
+const CHEST = `<svg class="chest" viewBox="0 0 200 150" aria-hidden="true"><g class="lid"><path d="M22 76V60q0-24 24-24h108q24 0 24 24v16Z" fill="#a35a26"/><path d="M44 76V37h16v39zM140 76V37h16v39z" fill="#f0c04a"/><rect x="88" y="62" width="24" height="26" rx="4" fill="#f0c04a"/></g><g class="up">${[0, 1, 2, 3, 4].map((i) => `<svg x="${30 + i * 26}" y="${i % 2 ? 40 : 46}" width="38" height="38" ${COIN.slice(COIN.indexOf('viewBox'), -6)}</svg>`).join('')}</g><path d="M22 74h156v62q0 8-8 8H30q-8 0-8-8Z" fill="#8a4b1f"/><path d="M22 74h156v12H22Z" fill="#3a1c08"/><path d="M44 74h16v70H44zM140 74h16v70h-16z" fill="#e0a92f"/></svg>`;
+/** The keys, where they came from, the way to the next rank, and the set they are for. */
+function lootBlock(a: Award, near: string): HTMLElement {
+  const box = make('div', 'loot');
+  const { keys, chest, care, total } = a.loot;
+  const p = (className: string, text: string) => box.appendChild(Object.assign(document.createElement('p'), { className, textContent: text }));
+  if (chest) box.insertAdjacentHTML('beforeend', CHEST);
+  if (near || a.comboBest) p('good', near || t('comboRecord', { n: a.combo }));
+  if (total) {
+    const sum = box.appendChild(make('div', 'sum', `<span dir="ltr">+${still() ? total : 0}</span>${COIN}`));
+    // The number counts up while the chest rattles.
+    if (!still()) for (let k = 1; k <= 20; k++) setTimeout(() => { sum.firstElementChild!.textContent = `+${Math.round((total * k) / 20)}`; }, (chest ? 650 : 150) + k * 35);
+  }
+  if (chest) {
+    const list = box.appendChild(document.createElement('ul'));
+    const row = (text: string, n: number) => { const li = list.appendChild(document.createElement('li')); li.append(Object.assign(document.createElement('span'), { textContent: text }), Object.assign(document.createElement('b'), { textContent: String(n) })); };
+    row(t(game.locks ? 'lootKeys' : 'lootRun'), keys);
+    row(t('lootChest'), chest);
+    if (care) row(t(care === 4 ? 'lootCare' : 'lootCare1'), care);
+  }
+  const meter = (text: string, from: number, to: number, className = '') => {
+    const m = box.appendChild(make('div', 'meter', `<span></span><div class="progress"><i class="${className}" style="width:${from * 100}%"></i></div>`));
+    m.firstElementChild!.textContent = text;
+    setTimeout(() => { m.querySelector('i')!.style.width = `${Math.min(1, to) * 100}%`; }, 300);
+  };
+  const c = collection();
+  const set = goal(c, new Date());
+  if (set) {
+    const price = setPrice(c, set);
+    meter(c.coins >= price ? t('goalReady', { s: t(`set_${set}`) }) : t('goalLeft', { n: price - c.coins, s: t(`set_${set}`) }), Math.min(1, Math.max(0, c.coins - total) / price), c.coins / price);
+  }
   const was = rankOf(a.before);
+  const now = rankOf(a.before + a.got);
   const up = now.rank > was.rank;
-  if (near || a.comboBest) add('p', 'near', near || t('comboRecord', { n: a.combo }));
-  add('b', 'gained', t('gained', { n: a.got })).dir = 'ltr';
-  const why = [
-    a.combo > 1 && !a.comboBest ? t('timesCombo', { n: a.combo }) : '',
-    game.mistakes ? (game.mistakes === 1 ? t('careful1') : '') : t('careful'),
-    game.mode === 'daily' ? t('forDaily', { n: XP.daily }) : '', a.again ? t('wonBefore') : '',
-  ].filter(Boolean).join(' · ');
-  if (why) add('p', 'quiet', why);
-  const row = add('div', 'fill', '');
-  row.innerHTML = `${GOLD_KEY}<div class="progress"><i></i></div>`;
-  const bar = row.querySelector('i')!;
-  bar.style.width = `${(was.have / was.need) * 100}%`;
-  setTimeout(() => { bar.style.width = up ? '100%' : `${(now.have / now.need) * 100}%`; }, 150);
-  if (up) setTimeout(() => { row.classList.add('made'); sound('open'); }, 900);
-  add('p', up ? 'near' : '', up ? t('rankUp', { n: now.rank }) : t('toRank', { n: now.need - now.have, r: now.rank + 1 }));
+  meter(`${t('gained', { n: a.got })} · ${up ? t('rankUp', { n: now.rank }) : t('toRank', { n: now.need - now.have, r: now.rank + 1 })}`, up ? 0 : was.have / was.need, now.have / now.need, 'xp');
+  const fresh = news(c).filter((x) => OFFERS[x].rank > was.rank);
+  if (fresh.length) p('good', t('newInShop', { s: fresh.map((x) => t(`set_${x}`)).join(', ') }));
+  sound(chest ? 'chest' : 'buy');
   return box;
 }
-/** A new skin comes before anything else. */
-const withLock = (actions: Action[]): Action[] =>
-  toOpen() ? [[t('openLock'), openLock, true], ...actions.map(([label, run]): Action => [label, run])] : actions;
 
-/** A few cells in a look, over whatever the other kind is now. */
-const sample = (look: Look, digits: number[]) => {
-  const s = kindOf(look) === 'digits' ? (look as Digits) : skin();
-  return { className: `${kindOf(look) === 'board' ? `board-${look} ` : ''}skin-${s}`, html: digits.map((d, k) => `<span class="cell d${d}${k % 3 === 1 ? ' mine' : ''}">${face(d, s)}</span>`).join('') };
-};
-
-/** The shop, where XP is the only money: the looks that the player's rank has opened, and those still ahead. */
-function showShop(kind: Kind = 'digits'): void {
-  const c = collection();
-  const { rank, have, need } = rankOf(c.xp);
-  const next = openedBy(rank + 1);
-  const body = document.createElement('div');
-  body.innerHTML = `<div class="rank">${GOLD_KEY}<b></b><span></span><div class="progress"><i style="width:${(have / need) * 100}%"></i></div></div>`;
-  body.querySelector('b')!.textContent = t('rank', { n: rank });
-  body.querySelector('span')!.textContent = next ? t('toLook', { n: need - have, look: t(`look_${next}`) }) : t('toRank', { n: need - have, r: rank + 1 });
-  const tabs = body.appendChild(Object.assign(document.createElement('div'), { className: 'tabs' }));
-  for (const k of ['digits', 'board'] as const) {
-    const b = tabs.appendChild(Object.assign(document.createElement('button'), { textContent: `${t(`kind_${k}`)} ${LOOKS[k].filter((l) => isOpen(c, l) && rankFor(l) <= c.seen).length}/${LOOKS[k].length}` }));
-    b.setAttribute('aria-pressed', String(k === kind));
-    b.onclick = () => showShop(k);
-  }
-  const grid = body.appendChild(Object.assign(document.createElement('div'), { className: 'shelf' }));
-  for (const look of LOOKS[kind]) {
-    const open = isOpen(c, look) && rankFor(look) <= c.seen;
-    const using = look === c[kind];
-    const { className, html } = sample(look, [1, 5, 8]);
-    const b = grid.appendChild(Object.assign(document.createElement('button'), {
-      id: `look-${look}`,
-      className: `tile${open ? ' open' : ''}${using ? ' using' : ''}`,
-      innerHTML: `<span class="sample ${className}">${html}</span><b></b><small></small>${LOCK}`,
-    }));
-    const locked = t('rank', { n: rankFor(look) });
-    b.querySelector('b')!.textContent = t(`look_${look}`);
-    b.querySelector('small')!.textContent = using ? t('useSkin') : open ? t('putOn') : locked;
-    if (!open) b.querySelector('small')!.insertAdjacentHTML('afterbegin', SMALL_LOCK);
-    b.setAttribute('aria-label', `${t(`look_${look}`)}. ${using ? t('useSkin') : open ? '' : `${t('locked')}, ${locked}`}`);
-    b.onclick = () => {
-      if (!open) return offerSkin(look);
-      wear(look);
-      showShop(kind);
-    };
-  }
-  const go: Action = game.over ? [t('newGame'), anotherGame, true] : [t('resume'), closePanel, true];
-  panel(t('shop'), '', withLock([go, [t('menu'), showMenu]]), body);
-  $('panel').classList.add('shop');
+// ---------- the shop ----------
+let shelf: 'sets' | 'mine' = 'sets';
+/** The locks on show open again and again. */
+let showcase = 0;
+const MINI = [[1, 8, 4, 6, 3, 9, 5, 2, 7], [2, 9, 5, 7, 1, 4, 8, 3, 6], [3, 7, 2, 8, 4, 1, 9, 6, 5], [4, 5, 8, 2, 9, 6, 7, 1, 3]];
+/** A corner of a board in these looks, with one box locked. */
+const mini = (board: SetId, digits: SetId, lock: SetId) =>
+  `<div class="mini board-${board} digits-${digits}"><div>${MINI.map((box, k) => `<div class="box">${box.map((d, i) => `<span class="cell${i % 4 === 2 ? ' mine' : ''}">${digitText(d, digits)}</span>`).join('')}${k === 1 ? lockSvg(lock) : ''}</div>`).join('')}</div></div>`;
+function openLock(lock: Element): void {
+  lock.classList.remove('on');
+  void lock.getBoundingClientRect();
+  lock.classList.add('on');
+  setTimeout(() => lock.classList.remove('on'), 1900);
 }
-function wear(look: Look): void {
-  trial = null;
-  saveCollection({ ...collection(), [kindOf(look)]: look });
+function openShop(): void {
+  shelf = 'sets';
+  drawShop();
+  $('shop').scrollTop = 0;
+  const c = collection();
+  saveCollection({ ...c, seen: rankOf(c.xp).rank });
+  if (still()) return;
+  const all = () => { if (!panelOpen()) $('goods').querySelectorAll('.lk').forEach((x, k) => setTimeout(() => openLock(x), (k % 4) * 260)); };
+  setTimeout(all, 600);
+  showcase = window.setInterval(all, 4200);
+}
+const seasonTag = (set: SetId, now: Date) => (OFFERS[set].months && inSeason(set, now) ? t('season', { n: daysLeft(set, now) }) : '');
+function drawShop(): void {
+  const c = collection();
+  const now = new Date();
+  const place = $('shop');
+  const top = place.scrollTop;
+  place.innerHTML = `<div class="head"><div class="top"><button class="chip" id="shopBack">${t('menu')}</button><h2>${t('shop')}</h2><div class="chip"><span id="purse">${c.coins}</span>${COIN}</div></div><div class="tabs"><button class="tab"></button><button class="tab"></button></div></div><div id="goods"></div>`;
+  $('shopBack').onclick = () => goTo('lobby');
+  (['sets', 'mine'] as const).forEach((k, i) => {
+    const b = place.querySelectorAll<HTMLButtonElement>('.tab')[i];
+    b.textContent = t(k === 'sets' ? 'sets' : 'myStyle');
+    b.setAttribute('aria-pressed', String(shelf === k));
+    b.onclick = () => { shelf = k; drawShop(); place.scrollTop = 0; };
+  });
+  const goods = $('goods');
+  if (shelf === 'mine') {
+    goods.innerHTML = `<div class="mix">${mini(c.on.board, c.on.digits, c.on.lock)}<div>${PARTS.map((p) => `<h3>${t(`part_${p}`)}</h3><div class="row">${c.own[p].map((x) => `<button data-part="${p}" data-set="${x}" aria-pressed="${c.on[p] === x}">${t(`set_${x}`)}</button>`).join('')}</div>`).join('')}<p>${t('mixAbout')}</p></div></div>`;
+    goods.querySelectorAll<HTMLButtonElement>('.row button').forEach((b) => {
+      b.onclick = () => {
+        const [part, set] = [b.dataset.part as Part, b.dataset.set as SetId];
+        wear({ [part]: set });
+        if (part === 'lock') sound(`open-${set}`);
+        drawShop();
+        if (part === 'lock') openLock(goods.querySelector('.lk')!);
+      };
+    });
+    return;
+  }
+  // What can be bought comes first, then what the next ranks bring, and then what is already owned.
+  const { rank } = rankOf(c.xp);
+  const order = (x: SetId) => (!missing(c, x).length ? 200 : OFFERS[x].rank > rank ? 100 + OFFERS[x].rank : inSeason(x, now) ? 0 : 150);
+  const list = make('div', 'shelf');
+  for (const x of SETS.filter((y) => OFFERS[y].price).sort((a, b) => order(a) - order(b))) {
+    const left = missing(c, x).length;
+    const tag = seasonTag(x, now);
+    const price = !left ? t('yours') : OFFERS[x].rank > rank ? t('inRank', { n: OFFERS[x].rank }) : !inSeason(x, now) ? t('seasonBack') : `${setPrice(c, x)}${COIN}`;
+    const b = list.appendChild(make('button', `set board-${x}`, `${tag ? `<span class="tag">${tag}</span>` : ''}<span class="pic">${sceneSvg(x)}${mini(x, x, x)}</span><span class="txt"><h3>${t(`set_${x}`)}</h3><span class="price${left && forSale(c, x, now) ? '' : ' no'}">${price}</span><span>${t(`about_${x}`)}</span></span>`));
+    b.id = `set-${x}`;
+    b.onclick = () => showSet(x);
+  }
+  goods.append(list);
+  place.scrollTop = top;
+}
+function wear(on: Partial<Record<Part, SetId>>): void {
+  const c = collection();
+  saveCollection({ ...c, on: { ...c.on, ...on } });
   dress();
-  draw();
 }
-/** The key turns in the lock that the next unseen rank opened, and what was behind it is put on. */
-function openLock(): void {
+/** A set that fits the player's keys right now, after a game. */
+function shopActions(): Action[] {
   const c = collection();
-  const look = toOpen() ? openedBy(c.seen + 1) : undefined;
-  if (!look) return showShop();
-  showShop(kindOf(look));
-  const tile = $(`look-${look}`);
-  tile.insertAdjacentHTML('beforeend', GOLD_KEY);
-  tile.classList.add('opening');
-  $('panel').inert = true;
-  sound('open');
-  buzz('win');
-  setTimeout(() => {
-    $('panel').inert = false;
-    saveCollection({ ...collection(), seen: rankFor(look) });
-    wear(look);
-    showShop(kindOf(look));
-  }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500);
+  const set = goal(c, new Date());
+  return set && c.coins >= setPrice(c, set) ? [[t('toShop'), () => through(() => goTo('shop'))]] : [];
 }
-/** The next level after a level, and another run after a run. */
-const anotherGame = () => (game.mode === 'level' ? home() : playEndless());
-function offerSkin(look: Look): void {
-  const { className, html } = sample(look, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  const body = Object.assign(document.createElement('div'), { className: `trial ${className}`, innerHTML: html });
-  panel(t(`look_${look}`), t('skinLocked', { n: rankFor(look) }), [[t('trySkin'), () => {
-    if (game.over) anotherGame();
-    trial = look;
+/** One set, up close: its parts, and what they cost. */
+function showSet(x: SetId): void {
+  const c = collection();
+  const now = new Date();
+  const name = t(`set_${x}`);
+  const left = missing(c, x);
+  const body = make('div', '', mini(x, x, x));
+  const pay = (what: Part | 'all', price: number) => () => {
+    const next = buy(collection(), x, what, new Date());
+    if (!next) return say(price - c.coins === 1 ? t('needKey1') : t('needKeys', { n: price - c.coins }));
+    saveCollection(next);
+    count('shop_buy');
     dress();
-    closePanel();
-    draw();
-    say(t('tryOn'));
-  }, true], [t('back'), () => showShop(kindOf(look))]], body);
+    sound('buy');
+    buzz('win');
+    const news = t('bought', { s: what === 'all' ? name : `${name}, ${t(`part_${what}`)}` });
+    if (missing(next, x).length) {
+      drawShop();
+      showSet(x);
+      return say(news);
+    }
+    // A whole set opens its own door, on the menu in its own style.
+    through(() => { goTo('lobby'); say(news); });
+  };
+  const actions: Action[] = [[t('watchOpen'), () => { openLock(body.querySelector('.lk')!); sound(`open-${x}`); }]];
+  let about = '';
+  if (!left.length) actions.unshift([t('wearSet'), () => { wear({ board: x, digits: x, lock: x }); drawShop(); closePanel(); sound(`open-${x}`); }, true]);
+  else {
+    const sale = forSale(c, x, now);
+    if (!sale) about = inSeason(x, now) ? t('setSoon', { n: OFFERS[x].rank, r: rankOf(c.xp).rank }) : t('seasonBack');
+    else {
+      for (const p of PARTS) {
+        const row = body.appendChild(make('div', 'part', `<span>${t(`part_${p}`)}</span>`));
+        if (owns(c, x, p)) { row.append(Object.assign(document.createElement('span'), { textContent: t('yours') })); continue; }
+        const b = row.appendChild(make('button', `price${c.coins < partPrice(x, p) ? ' no' : ''}`, `${partPrice(x, p)}${COIN}`));
+        b.setAttribute('aria-label', `${t(`part_${p}`)}: ${partPrice(x, p)}`);
+        b.onclick = pay(p, partPrice(x, p));
+      }
+      actions.unshift([`${t(left.length < PARTS.length ? 'restOfSet' : 'wholeSet')}: ${setPrice(c, x)} 🔑`, pay('all', setPrice(c, x)), true]);
+    }
+    const next = nextLevel(progress(), Date.now(), store.isPro());
+    if (next) actions.push([t('trySet'), () => { const g = savedGame('level'); if (g?.started) enterGame(g, x); else start(levelSetup(next), x); }]);
+  }
+  actions.push([t('back'), closePanel]);
+  panel(name, about, actions, body, x);
 }
 
 /** Whole seconds of play, or null when they weren't counted from the start. */
@@ -637,7 +831,7 @@ function showWin(previousBest: number | undefined, xp: Award | null): void {
   const p = progress();
   const now = Date.now();
   const worldDone = level % WORLD_SIZE === 0 && !!p.finishedAt[worldOf(level)];
-  const actions: Action[] = [shareAction(t(seconds === null ? 'shareLevel' : 'shareLevelTime', { n: level, s: '⭐'.repeat(s), t: clock(seconds ?? 0) })), [t('again'), () => start(levelSetup(level))], [t('menu'), showMenu]];
+  const actions: Action[] = [shareAction(t(seconds === null ? 'shareLevel' : 'shareLevelTime', { n: level, s: '⭐'.repeat(s), t: clock(seconds ?? 0) })), [t('again'), () => start(levelSetup(level))], ...(xp ? shopActions() : []), out()];
   if (level < LEVELS && levelOpen(level + 1, p, now, store.isPro())) {
     actions.unshift([t('nextLevel', { n: level + 1 }), () => start(levelSetup(level + 1)), true]);
   } else if (level < LEVELS) actions.unshift([t('toWorlds'), () => showWorld(worldOf(level + 1)), true]);
@@ -650,8 +844,8 @@ function showWin(previousBest: number | undefined, xp: Award | null): void {
   }
   const body = document.createElement('div');
   body.append(row);
-  if (xp) body.append(xpBlock(xp, ''));
-  panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), withLock(actions), body);
+  if (xp) body.append(lootBlock(xp, ''));
+  panel(level === LEVELS && worldDone ? t('allDone') : title, lines.join(' · '), actions, body);
 }
 
 /** The key flies from the finished box to the one it opens. Meanwhile the rest of the board can be played. */
@@ -681,8 +875,9 @@ function flyKey(closed: number, opened: number): void {
 }
 
 /** The combo after a finished box: the XP jumps out of it. */
-function scoreKey(closed: number, hinted: boolean): void {
-  if (!inApp || game.mode === 'guide') return;
+function scoreKey(closed: number, hinted: boolean, kind: PlaceResult['kind']): void {
+  if (!inApp) return;
+  if (game.mode === 'guide') return sound('key');
   const c = comboOf(game);
   const got = comboKey(c, comboSeconds(game), hinted);
   const pop = $('pop');
@@ -691,7 +886,7 @@ function scoreKey(closed: number, hinted: boolean): void {
   pop.style.left = `${(((closed % 3) * 2 + 1) / 6) * 100}%`;
   pop.style.top = `${((Math.floor(closed / 3) * 2 + 1) / 6) * 100}%`;
   pop.animate([{ opacity: 0, transform: 'translate(-50%,-90%) scale(.5)' }, { opacity: 1, transform: 'translate(-50%,-150%) scale(1.15)', offset: 0.25 }, { opacity: 1, transform: 'translate(-50%,-160%)', offset: 0.7 }, { opacity: 0, transform: 'translate(-50%,-220%)' }], { duration: 1100, easing: 'ease-out' });
-  sound('key', c.step);
+  sound(game.locks && !game.locked.length && kind === 'box' ? 'box' : 'key', c.step);
 }
 
 async function show(result: PlaceResult, cell: number, digit: number, hinted = false): Promise<void> {
@@ -701,7 +896,7 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
     sound('wrong');
     if (game.combo) comboDrop(game.combo, comboSeconds(game));
     drawCombo();
-    const why = t(result.clash ? 'clash' : 'unfit', { d: digitText(digit, skin(), currentLang()) });
+    const why = t(result.clash ? 'clash' : 'unfit', { d: digitText(digit, worn('digits')) });
     say(why);
     const e = $('c' + cell);
     e.classList.remove('wrong');
@@ -730,7 +925,7 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
     return;
   }
   if (result.kind === 'box') {
-    scoreKey(result.closed, hinted);
+    scoreKey(result.closed, hinted, result.kind);
     buzz('key');
     saveGame(game);
     say(t('boxDone'));
@@ -742,12 +937,11 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
   }
   // The state has already moved on, so the finished box is completed on screen by hand.
   const previousBest = progress().times[game.level];
-  scoreKey(result.closed, hinted);
+  scoreKey(result.closed, hinted, result.kind);
   buzz(result.kind === 'won' || (game.combo?.step ?? 0) > 3 ? 'win' : 'key');
   const box = $('b' + result.closed);
   const last = $('c' + cell);
-  last.innerHTML = face(digit);
-  last.classList.add(`d${digit}`);
+  last.textContent = digitText(digit, worn('digits'));
   box.classList.add('done');
   drawStats();
   if (result.kind === 'key') {
@@ -763,7 +957,7 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
       } else if (game.keys <= best && best + 1 - game.keys < 3) say(t('toRecord', { n: best + 1 - game.keys }));
     }
     if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
-    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) flyKey(result.closed, result.opened);
+    if (!still()) flyKey(result.closed, result.opened);
     else box.classList.remove('done');
     if (game.mode === 'guide') {
       target = -1;
@@ -789,7 +983,7 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
   saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
   say(t('boardDone'));
   await wait(700);
-  if (!store.isPro()) await ads.afterLevel(game.level);
+  if (!store.isPro() && mayShowAd(Date.now())) await ads.afterLevel(game.level);
   if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
   box.classList.remove('done');
   busy = false;
@@ -825,7 +1019,7 @@ function hint(): void {
   selected = h.cell;
   noteStart(game);
   void show(h.result, h.cell, h.digit, true);
-  if (h.result.kind === 'placed') say(t('hinted', { d: digitText(h.digit, skin(), currentLang()) }));
+  if (h.result.kind === 'placed') say(t('hinted', { d: digitText(h.digit, worn('digits')) }));
 }
 
 // ---------- rewarded video ----------
@@ -874,26 +1068,6 @@ function offer(reward: 'hints' | 'time'): void {
   ]);
 }
 
-/** Where the game opens. */
-function home(): void {
-  if (inApp) {
-    // Back to what was being played. A board that was only looked at doesn't count.
-    const last = savedGame(lastMode());
-    const unfinished = last?.started ? last : savedGame('level');
-    const next = nextLevel(progress(), Date.now(), store.isPro());
-    if (unfinished) resumeGame(unfinished);
-    else {
-      start(levelSetup(next ?? 1));
-      // Everything open has been won: the next world is still on its way.
-      if (!next) showWorld();
-    }
-  } else {
-    // The daily challenge opens the site. Once it is done, a run of Endless waits behind the result.
-    if (dailyResults()[localDay()]) play(savedGame('endless') ?? startGame(freshRun()));
-    showDaily();
-  }
-}
-
 // ---------- input ----------
 $('board').onclick = (e) => {
   const cell = (e.target as Element).closest<HTMLElement>('.cell');
@@ -911,18 +1085,29 @@ $('pad').onclick = (e) => {
 const toggleNotes = () => { notesOn = !notesOn; draw(); };
 $('notes').onclick = toggleNotes;
 $('hint').onclick = hint;
-const pause = () => panel(t('paused'), '', [
-  [t('resume'), closePanel, true],
-  ...(game.mode === 'endless' && game.started ? [[t('endRun'), () => endRun()] as Action] : []),
-  [t('menu'), showMenu],
-]);
+const pause = () => panel(t('paused'), '', [[t('resume'), closePanel, true], ...(inApp ? [soundAction(pause)] : []), [t('leave'), leave]]);
+/** What giving up a level costs. */
+function lostKeys(g: Game): string {
+  const got = g.locks!.length - g.locked.length;
+  return got > 1 ? t('loseKeys', { n: got }) : t(got ? 'loseKey1' : 'loseLevel');
+}
+/** Only leaving on purpose costs anything. A game that is cut off, by a call or a closed app, waits as it was. */
+function leave(): void {
+  const go = () => { game.over = true; saveGame(game); toLobby(); };
+  if (!game.started) return go();
+  if (game.mode === 'daily') { toLobby(); setTimeout(() => say(t('dailyWaits')), still() ? 0 : 700); return; }
+  const stay: Action = [t(game.mode === 'endless' ? 'resume' : 'stay'), closePanel, true];
+  if (game.mode === 'endless') return panel(t('endRunSure'), t('endRunKeeps', { n: game.keys }), [stay, [t('endRun'), () => endRun()]]);
+  panel(t('leaveSure'), lostKeys(game), [stay, [t('leaveYes'), go]]);
+}
 $('pause').onclick = () => {
   if (blocked()) return;
   if (game.mode === 'guide') endGuide();
   else pause();
 };
-// An open panel has its own way out, and must not be skipped (the video, the end of a run).
-$('menu').onclick = () => { if (!busy && !panelOpen() && game.mode !== 'guide') showMenu(); };
+// Phones let sound start only from a touch.
+addEventListener('pointerdown', () => { if (inApp) wakeSound(worn('lock')); }, { capture: true });
+addEventListener('click', (e) => { if ((e.target as Element).closest('#lobby button,#shop button,.panel button,#tools button,#pause')) sound('press'); });
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || blocked()) return;
@@ -967,9 +1152,13 @@ setInterval(() => {
   if (videoHelps() && !game.extraTimeUsed) offer('time');
   else endRun();
 }, 200);
-addEventListener('visibilitychange', () => { 
+addEventListener('visibilitychange', () => {
   if (!document.hidden) return closeOldDaily();
-  saveGame(game);
+  if (at === 'play') {
+    saveGame(game);
+    // Whoever comes back to a clock finds it stopped.
+    if (game.seconds && game.started && !blocked()) pause();
+  }
   sendCounts(inApp ? 'app' : 'site');
 });
 
@@ -986,11 +1175,14 @@ if (visit === 'nextDay') count('back_next_day');
 if (visit === 'afterWeek') count('back_after_week');
 void sendPending();
 const duel = readDuel(location.search);
-if (needsGuide()) startGuide();
-else home();
+if (needsGuide()) {
+  // Straight to a board, and from there to a first game. The menu comes after it.
+  afterGuide = () => start(inApp ? levelSetup(1) : dailySetup(localDay()));
+  startGuide();
+} else goTo('lobby');
 if (duel) {
   // The link has done its work: loading the page again goes back to the game.
   history.replaceState(null, '', location.pathname + (inApp && !inPhoneApp ? '?edition=app' : ''));
-  if (needsGuide()) afterGuide = () => { home(); offerDuel(duel); };
+  if (needsGuide()) afterGuide = () => through(() => { goTo('lobby'); offerDuel(duel); });
   else offerDuel(duel);
 }

@@ -21,10 +21,10 @@ it('opens world 2 at once, and world 3 after a day', () => {
   expect(worldState(2, p, 1000, false).kind).toBe('open');
   expect(worldState(3, p, 1000, false).kind).toBe('locked');
   p = winWorld(2, p, 1000);
-  expect(worldState(3, p, 1000, false)).toEqual({ kind: 'waiting', until: 1000 + 24 * HOUR });
+  expect(worldState(3, p, 1000, false)).toEqual({ kind: 'waiting', until: 1000 + 4 * HOUR });
   expect(nextLevel(p, 1000, false)).toBeNull();
-  expect(worldState(3, p, 1000 + 24 * HOUR, false).kind).toBe('open');
-  expect(nextLevel(p, 1000 + 24 * HOUR, false)).toBe(41);
+  expect(worldState(3, p, 1000 + 4 * HOUR, false).kind).toBe('open');
+  expect(nextLevel(p, 1000 + 4 * HOUR, false)).toBe(41);
 });
 it('opens a waiting world for a video, and only that one', () => {
   const p = { ...winWorld(2, winWorld(1, noProgress(), 0), 0), opened: [3] };

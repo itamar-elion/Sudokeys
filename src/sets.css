@@ -1,0 +1,64 @@
+/* The sets. Each board is a set of colours, and its color-scheme picks the shades of whatever isn't in the set. */
+:root,.board-classic{color-scheme:light dark;--bg:light-dark(#e6f3f1,#101a1c);--ink:light-dark(#14282b,#eef2f2);--cell:light-dark(#fff,#1a2729);--given:var(--ink);--mine:light-dark(#0b7276,#6fd6d6);--line:light-dark(#d3e3e1,#31444a);--frame:light-dark(#4f8486,#5f8a8c);--door:#128f92;--door2:#0b6f73;--same:light-dark(#bfe5e2,#1f5a5e);--peer:light-dark(#eff7f6,#223134);--sel:light-dark(#ffdf80,#806112);--btn:light-dark(#fff,#22383b);--tex:none}
+.board-rome{color-scheme:light;--bg:#f3e6d3;--ink:#3b1d14;--cell:#fffaf1;--mine:#a5281b;--line:#e2cfb4;--frame:#9c6b43;--door:#b8452f;--door2:#a5281b;--same:#f1cfa6;--peer:#faeedb;--sel:#ffd87a;--btn:#fffaf1;--tex:linear-gradient(115deg,transparent 46%,#b9936433 47%,transparent 49%),linear-gradient(68deg,transparent 60%,#b9936426 61%,transparent 63%)}
+.board-japan{color-scheme:light;--bg:#f7efe0;--ink:#2a1a1a;--cell:#fffdf6;--mine:#b3261f;--line:#e6d9c3;--frame:#5b3524;--door:#c8322b;--door2:#a3241f;--same:#f7cfd3;--peer:#fbf3e6;--sel:#ffd98a;--btn:#fffdf6;--tex:radial-gradient(circle at 92% 8%,#f58fa640 0 5%,transparent 6%),radial-gradient(circle at 84% 13%,#f58fa633 0 3%,transparent 4%),radial-gradient(circle at 6% 94%,#f58fa633 0 4%,transparent 5%)}
+.board-pirates{color-scheme:light;--bg:#ecd6a4;--ink:#3a2410;--cell:#f6e6bd;--mine:#9a241b;--line:#d2b67c;--frame:#6b431f;--door:#a35a26;--door2:#17505c;--same:#e6bf77;--peer:#f0dba6;--sel:#ffc94d;--btn:#f8ebc8;--tex:radial-gradient(circle at 20% 80%,#a8783440 0 9%,transparent 22%),radial-gradient(circle at 85% 15%,#a8783440 0 7%,transparent 20%)}
+.board-sea{color-scheme:light;--bg:#cdeef5;--ink:#0b3346;--cell:#f7feff;--mine:#ad3a29;--line:#b7dde6;--frame:#2f86a3;--door:#1f8fae;--door2:#0c5c7c;--same:#ffd3bf;--peer:#e4f7fb;--sel:#ffe08f;--btn:#f7feff;--tex:radial-gradient(circle at 12% 88%,transparent 0 3%,#ffffffa0 3.2% 3.8%,transparent 4%),radial-gradient(circle at 90% 20%,transparent 0 4%,#ffffffa0 4.2% 4.9%,transparent 5%),radial-gradient(circle at 80% 92%,transparent 0 2%,#ffffffa0 2.2% 2.8%,transparent 3%)}
+.board-ice{color-scheme:light;--bg:#d6effb;--ink:#0d2f4f;--cell:#f4fcff;--mine:#0a63ad;--line:#bcdff1;--frame:#5ba6d0;--door:#2b87c4;--door2:#0a5c9e;--same:#a9dcf5;--peer:#e4f5fd;--sel:#ffe08f;--btn:#f4fcff;--tex:linear-gradient(35deg,transparent 48%,#ffffffb0 49% 50%,transparent 51%),linear-gradient(-60deg,transparent 66%,#ffffff90 67%,transparent 68%)}
+.board-egypt{color-scheme:light;--bg:#ead09a;--ink:#3b2610;--cell:#f8e8c2;--mine:#14606a;--line:#dabf87;--frame:#96611f;--door:#1f6f78;--door2:#14606a;--same:#a8d6cf;--peer:#f2dfb2;--sel:#ffc85a;--btn:#f8e8c2;--tex:repeating-linear-gradient(0deg,#96611f14 0 2px,transparent 2px 46px),repeating-linear-gradient(90deg,#96611f10 0 2px,transparent 2px 92px)}
+.board-jungle{color-scheme:light;--bg:#d9e8bd;--ink:#16301c;--cell:#f4f9e6;--mine:#1b6a34;--line:#c4d8a6;--frame:#3f6b3f;--door:#2f7a3d;--door2:#1f5c30;--same:#a9d692;--peer:#e6f0d0;--sel:#ffd666;--btn:#f4f9e6;--tex:radial-gradient(ellipse 30% 9% at 0 4%,#2f7a3d55 98%,transparent),radial-gradient(ellipse 26% 8% at 100% 10%,#1f5c3055 98%,transparent),radial-gradient(ellipse 34% 8% at 100% 98%,#2f7a3d55 98%,transparent)}
+.board-space{color-scheme:dark;--bg:#120f2e;--ink:#eeecff;--cell:#1b1742;--mine:#7dffe0;--line:#332d6b;--frame:#8074e0;--door:#ff5c8a;--door2:#b52d63;--same:#3c337f;--peer:#262056;--sel:#6a45d8;--btn:#262056;--tex:radial-gradient(#ffffff90 0 .8px,transparent 1.4px) 11px 7px/131px 173px,radial-gradient(#b9b0ff70 0 .7px,transparent 1.2px) 57px 83px/89px 113px,radial-gradient(#ffffff60 0 .6px,transparent 1.1px) 29px 41px/71px 149px}
+.board-steam{color-scheme:light;--bg:#dcbd92;--ink:#321c0d;--cell:#f3dfbd;--mine:#8a2f14;--line:#cfae80;--frame:#6a3f22;--door:#b87333;--door2:#6a3f22;--same:#e9b45f;--peer:#ead0a6;--sel:#ffd56b;--btn:#f3dfbd;--tex:radial-gradient(circle at 0 0,#8a563038 0 14%,transparent 14.4% 17%,#8a563026 17.4% 20%,transparent 20.4%),radial-gradient(circle at 100% 100%,#8a563038 0 16%,transparent 16.4% 19%,#8a563026 19.4% 22%,transparent 22.4%)}
+.board-retro{color-scheme:light;--bg:#c3d08b;--ink:#1c3018;--cell:#d3de9f;--mine:#2f5a14;--line:#a9b974;--frame:#35522a;--door:#35522a;--door2:#35522a;--same:#9fb562;--peer:#c8d592;--sel:#f4f7cf;--btn:#d3de9f;--tex:none}
+.board-magic{color-scheme:dark;--bg:#2c1346;--ink:#fbf0ff;--cell:#3a1c59;--mine:#ffd86b;--line:#573279;--frame:#c79a45;--door:#ffcf5a;--door2:#7a2f9c;--same:#6b3790;--peer:#472369;--sel:#a0461f;--btn:#472369;--tex:radial-gradient(#ffe08a90 0 1px,transparent 1.6px) 9px 5px/127px 181px,radial-gradient(#f2a6ff80 0 .8px,transparent 1.4px) 59px 91px/97px 139px}
+
+/* The digits. They are sized by the board they are on: --u is a hundredth of a nine-cell board. */
+@font-face{font-family:'S Roman';src:url(./fonts/roman.woff2) format('woff2')}
+@font-face{font-family:'S Pirate';src:url(./fonts/pirate.woff2) format('woff2')}
+@font-face{font-family:'S Brush';src:url(./fonts/brush.woff2) format('woff2')}
+@font-face{font-family:'S Bubble';src:url(./fonts/bubble.woff2) format('woff2')}
+@font-face{font-family:'S Carved';src:url(./fonts/carved.woff2) format('woff2')}
+@font-face{font-family:'S Leaf';src:url(./fonts/leaf.woff2) format('woff2')}
+@font-face{font-family:'S Orbit';src:url(./fonts/orbit.woff2) format('woff2')}
+@font-face{font-family:'S Brass';src:url(./fonts/brass.woff2) format('woff2')}
+@font-face{font-family:'S Spell';src:url(./fonts/spell.woff2) format('woff2')}
+@font-face{font-family:'S Pixel';src:url(./fonts/pixel.woff2) format('woff2')}
+.digits-rome{--face:'S Roman',Georgia,serif;--size:4.8;--track:-.05em;--key:18px}
+.digits-pirates{--face:'S Pirate',serif;--size:8;--key:33px}
+.digits-japan{--face:'S Brush',serif;--size:7.2;--key:29px}
+.digits-sea{--face:'S Bubble',sans-serif;--size:5.6;--key:22px}
+.digits-egypt{--face:'S Carved',fantasy;--size:7.6;--key:29px}
+.digits-jungle{--face:'S Leaf',fantasy;--size:6.4;--key:26px}
+.digits-space{--face:'S Orbit',sans-serif;--size:5.4;--key:22px}
+.digits-steam{--face:'S Brass',serif;--size:6.6;--key:27px}
+.digits-retro{--face:'S Pixel',monospace;--size:4.4;--key:18px}
+.digits-magic{--face:'S Spell',serif;--size:7;--key:28px}
+.digits-ice{--weight:900}
+.digits-japan :is(.cell,button),.digits-steam .cell{-webkit-text-stroke:.022em currentColor}
+.digits-sea .cell{text-shadow:0 .05em 0 #ffffffb0}
+.digits-egypt .cell,.digits-egypt.pad{text-shadow:0 .05em 0 #ffffff90}
+.digits-space .cell{text-shadow:0 0 .5em currentColor}
+.digits-magic .cell{text-shadow:0 0 .45em #e08cffb0}
+.digits-ice .cell{-webkit-text-stroke:.06em #fff;paint-order:stroke;filter:drop-shadow(0 .06em 0 #5bb4e0)}
+:is(.board-space,.board-magic) .digits-ice .cell{-webkit-text-stroke-color:#0d2f4f}
+.cell small{text-shadow:none;-webkit-text-stroke:0}
+
+/* The locks. The same drawing closes a box, and the whole screen on the way in and out of a game. */
+.lk{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.lk.gone{visibility:hidden}
+.on .m{animation:var(--a) var(--t,.75s) var(--dl,0s) both cubic-bezier(.6,0,.3,1);transform-box:fill-box}
+.shut .m{animation-direction:reverse;animation-duration:.42s;animation-delay:0s}
+@keyframes aside{to{transform:translateX(104%)}}
+@keyframes asideL{to{transform:translateX(-104%)}}
+@keyframes leafL{to{transform:scaleX(.04)}}
+@keyframes gone{60%{opacity:1}to{opacity:0}}
+@keyframes rise{to{transform:translateY(-110%)}}
+@keyframes sink{to{transform:translateY(110%)}}
+@keyframes spin{to{transform:rotate(200deg)}}
+@keyframes spinL{to{transform:rotate(-200deg)}}
+@keyframes lift{55%{transform:translateY(-46%) scaleY(.75);opacity:1}to{transform:translateY(-60%) scaleY(.6);opacity:0}}
+@keyframes gold{40%{opacity:1}to{transform:translate(var(--x),var(--y));opacity:0}}
+@keyframes drop{40%{opacity:1}to{transform:translateY(420%);opacity:0}}
+@keyframes shard{15%{transform:scale(.97)}to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+@keyframes green{to{fill:#5dffb0}}
+@media(prefers-reduced-motion:reduce){.on .m{animation-duration:.01s;animation-delay:0s}}
