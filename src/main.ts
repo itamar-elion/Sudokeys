@@ -178,7 +178,7 @@ function showMenu(): void {
     ...(inApp ? [[t('levels'), () => showWorld(), true] as Action] : []),
     [t('daily'), showDaily, !inApp], [t('endless'), playEndless], [t('scores'), () => showScores()],
     ...(offersPro() ? [[t('pro'), showPro] as Action] : []),
-    ...(inApp ? [[toOpen() ? t('skinsMenu', { n: toOpen() }) : t('skins'), openSkins] as Action] : []),
+    ...(inApp ? [[toOpen() ? t('shopMenu', { n: toOpen() }) : t('shop'), openLock] as Action] : []),
     [t('howTo'), startGuide], [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); dress(); intro(); draw(); showMenu(); }],
   ];
   if (!game.over) actions.push([t('resume'), closePanel]);
@@ -508,6 +508,7 @@ function award(g: Game, again = false): Award | null {
   saveCollection({ ...c, xp: c.xp + got, bestCombo: Math.max(c.bestCombo, best) });
   return { got, before: c.xp, combo: best, comboBest: best > c.bestCombo && best > 2, again };
 }
+const SMALL_LOCK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="3.5" y="8.5" width="13" height="9.5" rx="2.5" fill="currentColor"/></svg>';
 const GOLD_KEY = $('key').outerHTML.replace('id="key"', 'class="gold"');
 /** What the game was worth, and the way to the next rank. */
 function xpBlock(a: Award, near: string): HTMLElement {
@@ -535,7 +536,7 @@ function xpBlock(a: Award, near: string): HTMLElement {
 }
 /** A new skin comes before anything else. */
 const withLock = (actions: Action[]): Action[] =>
-  toOpen() ? [[t('openLock'), openSkins, true], ...actions.map(([label, run]): Action => [label, run])] : actions;
+  toOpen() ? [[t('openLock'), openLock, true], ...actions.map(([label, run]): Action => [label, run])] : actions;
 
 /** A few cells in a look, over whatever the other kind is now. */
 const sample = (look: Look, digits: number[]) => {
@@ -543,18 +544,22 @@ const sample = (look: Look, digits: number[]) => {
   return { className: `${kindOf(look) === 'board' ? `board-${look} ` : ''}skin-${s}`, html: digits.map((d, k) => `<span class="cell d${d}${k % 3 === 1 ? ' mine' : ''}">${face(d, s)}</span>`).join('') };
 };
 
-/** One of the two boards of skins: those the player's rank has opened, and the locks still ahead. */
-function showSkins(kind: Kind = 'digits'): void {
+/** The shop, where XP is the only money: the looks that the player's rank has opened, and those still ahead. */
+function showShop(kind: Kind = 'digits'): void {
   const c = collection();
   const { rank, have, need } = rankOf(c.xp);
+  const next = openedBy(rank + 1);
   const body = document.createElement('div');
+  body.innerHTML = `<div class="rank">${GOLD_KEY}<b></b><span></span><div class="progress"><i style="width:${(have / need) * 100}%"></i></div></div>`;
+  body.querySelector('b')!.textContent = t('rank', { n: rank });
+  body.querySelector('span')!.textContent = next ? t('toLook', { n: need - have, look: t(`look_${next}`) }) : t('toRank', { n: need - have, r: rank + 1 });
   const tabs = body.appendChild(Object.assign(document.createElement('div'), { className: 'tabs' }));
   for (const k of ['digits', 'board'] as const) {
-    const b = tabs.appendChild(Object.assign(document.createElement('button'), { textContent: t(`kind_${k}`) }));
+    const b = tabs.appendChild(Object.assign(document.createElement('button'), { textContent: `${t(`kind_${k}`)} ${LOOKS[k].filter((l) => isOpen(c, l) && rankFor(l) <= c.seen).length}/${LOOKS[k].length}` }));
     b.setAttribute('aria-pressed', String(k === kind));
-    b.onclick = () => showSkins(k);
+    b.onclick = () => showShop(k);
   }
-  const grid = body.appendChild(Object.assign(document.createElement('div'), { className: 'skins' }));
+  const grid = body.appendChild(Object.assign(document.createElement('div'), { className: 'shelf' }));
   for (const look of LOOKS[kind]) {
     const open = isOpen(c, look) && rankFor(look) <= c.seen;
     const using = look === c[kind];
@@ -562,19 +567,22 @@ function showSkins(kind: Kind = 'digits'): void {
     const b = grid.appendChild(Object.assign(document.createElement('button'), {
       id: `look-${look}`,
       className: `tile${open ? ' open' : ''}${using ? ' using' : ''}`,
-      innerHTML: `<span class="sample ${className}">${html}</span><span class="name"></span>${LOCK}`,
+      innerHTML: `<span class="sample ${className}">${html}</span><b></b><small></small>${LOCK}`,
     }));
     const locked = t('rank', { n: rankFor(look) });
-    b.querySelector('.name')!.textContent = open ? t(`look_${look}`) : locked;
+    b.querySelector('b')!.textContent = t(`look_${look}`);
+    b.querySelector('small')!.textContent = using ? t('useSkin') : open ? t('putOn') : locked;
+    if (!open) b.querySelector('small')!.insertAdjacentHTML('afterbegin', SMALL_LOCK);
     b.setAttribute('aria-label', `${t(`look_${look}`)}. ${using ? t('useSkin') : open ? '' : `${t('locked')}, ${locked}`}`);
     b.onclick = () => {
       if (!open) return offerSkin(look);
       wear(look);
-      showSkins(kind);
+      showShop(kind);
     };
   }
   const go: Action = game.over ? [t('newGame'), anotherGame, true] : [t('resume'), closePanel, true];
-  panel(t('rank', { n: rank }), t('toRank', { n: need - have, r: rank + 1 }), withLock([go, [t('menu'), showMenu]]), body);
+  panel(t('shop'), '', withLock([go, [t('menu'), showMenu]]), body);
+  $('panel').classList.add('shop');
 }
 function wear(look: Look): void {
   trial = null;
@@ -583,15 +591,14 @@ function wear(look: Look): void {
   draw();
 }
 /** The key turns in the lock that the next unseen rank opened, and what was behind it is put on. */
-function openSkins(): void {
+function openLock(): void {
   const c = collection();
   const look = toOpen() ? openedBy(c.seen + 1) : undefined;
-  if (!look) return showSkins();
-  showSkins(kindOf(look));
+  if (!look) return showShop();
+  showShop(kindOf(look));
   const tile = $(`look-${look}`);
   tile.insertAdjacentHTML('beforeend', GOLD_KEY);
   tile.classList.add('opening');
-  tile.querySelector('.name')!.textContent = t(`look_${look}`);
   $('panel').inert = true;
   sound('open');
   buzz('win');
@@ -599,7 +606,7 @@ function openSkins(): void {
     $('panel').inert = false;
     saveCollection({ ...collection(), seen: rankFor(look) });
     wear(look);
-    showSkins(kindOf(look));
+    showShop(kindOf(look));
   }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1500);
 }
 /** The next level after a level, and another run after a run. */
@@ -614,7 +621,7 @@ function offerSkin(look: Look): void {
     closePanel();
     draw();
     say(t('tryOn'));
-  }, true], [t('back'), () => showSkins(kindOf(look))]], body);
+  }, true], [t('back'), () => showShop(kindOf(look))]], body);
 }
 
 /** Whole seconds of play, or null when they weren't counted from the start. */

@@ -123,20 +123,35 @@ button,header,#msg,#combo,#board{-webkit-user-select:none;user-select:none;-webk
 .xp .fill i{background:#ffb400;transition:width .7s ease-out}
 .xp .made .gold{animation:made .7s}
 @keyframes made{40%{transform:scale(1.7) rotate(-20deg)}}
-/* The board of skins, drawn as the game's own board. */
-.skins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;border-radius:10px;overflow:hidden;background:var(--frame)}
-.panel .skins .tile{position:relative;overflow:hidden;min-height:0;height:88px;padding:0 0 22px;border:0;border-radius:0;background:var(--bg);display:block}
-.tile .sample{color:var(--ink);gap:1px;background:var(--line);direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);height:100%}
+/* The shop: the way to the next rank, then a shelf of looks. */
+.panel.shop{grid-template-columns:1fr 1fr;padding:16px 14px}
+.shop h2,.shop>div,.shop>.primary:nth-last-child(3){grid-column:1/-1}
+.rank{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:6px 10px;padding:10px 12px;border-radius:14px;background:var(--btn);color:var(--btnink)}
+.rank .gold{grid-row:1/3}
+.rank b{font-size:18px;line-height:1.1}
+.rank span{font-size:13px;text-align:end}
+.rank .progress{grid-column:2/-1;height:10px;border-radius:5px}
+.rank .progress i{background:#ffb400;border-radius:5px}
+.shop .tabs{gap:4px;margin-block:10px;padding:4px;border-radius:12px;background:var(--btn)}
+.shop .tabs button{min-height:38px;border:0;color:var(--btnink)}
+.shop .tabs [aria-pressed=true]{color:#fff}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.panel .tile{position:relative;overflow:hidden;min-height:0;padding:0 0 7px;border-radius:12px;background:var(--bg);display:grid;grid-template-rows:54px auto auto}
+.tile .sample{color:var(--ink);gap:1px;background:var(--line);direction:ltr;display:grid;grid-template-columns:repeat(3,1fr)}
 .tile .cell,.trial .cell{font-size:20px}
-.tile .name{position:absolute;inset:auto 0 0;z-index:1;font-size:13px;line-height:22px;color:var(--ink);background:var(--bg)}
-.tile .door{bottom:22px;color:var(--frame)}
-.tile.using{box-shadow:inset 0 0 0 4px var(--door);z-index:1}
-.tile.using .name{background:var(--door2);color:#fff}
-.tile .gold{position:absolute;z-index:2;left:calc(50% - 22px);top:12px;width:44px;height:44px;animation:turn .8s both}
+.tile b{padding-top:6px;font-size:14px;line-height:1.2;font-weight:700}
+.tile small{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;line-height:16px}
+.tile small svg{width:12px;height:12px}
+.tile:not(.open) .sample{opacity:.7}
+.panel .tile.using{border-color:var(--door2);background:var(--door2);color:#fff;box-shadow:0 0 0 2px var(--door2)}
+.tile .door{display:none}
+.tile.opening .door{display:block}
+.tile .gold{position:absolute;z-index:2;left:calc(50% - 22px);top:26px;width:44px;height:44px;animation:turn .8s both}
 @keyframes turn{0%{transform:translateY(120px) scale(1.6)}70%{transform:none}100%{transform:rotate(90deg);opacity:0}}
 .tile.opening .door{animation:none;transition-delay:.8s;transform:scaleX(0)}
 .trial{direction:ltr;display:grid;grid-template-columns:repeat(3,64px);grid-auto-rows:64px;gap:1px;justify-content:center;background:none}
 .trial .cell{box-shadow:0 0 0 1px var(--line);font-size:26px}
+@media(max-width:379px),(max-height:660px){.tile b{font-size:12px;letter-spacing:-.02em}.tile small{font-size:11px}}
 /* Digits. */
 @font-face{font-family:'Sudokeys Hand';src:url(./fonts/hand.woff2) format('woff2')}
 @font-face{font-family:'Sudokeys Pixel';src:url(./fonts/pixel.woff2) format('woff2')}
@@ -212,10 +227,17 @@ h1{font-size:40px}
 .panel .quiet,.panel button.link{font-size:17px}
 .panel button.link{min-height:0}
 .panel .levels button{font-size:22px}
-.panel .skins .tile{height:128px;padding-bottom:30px;min-height:0}
+.rank{padding:16px 20px;gap:8px 16px}
+.rank b{font-size:26px}
+.rank span{font-size:18px}
+.rank .gold{width:52px;height:52px}
+.shelf{gap:14px}
+.panel .tile{grid-template-rows:clamp(76px,10vh,110px) auto auto;padding-bottom:12px;min-height:0}
+.tile b{font-size:19px;padding-top:10px}
+.tile small{font-size:16px;line-height:24px}
+.tile small svg{width:16px;height:16px}
+.shop .tabs button{min-height:50px}
 .tile .cell,.trial .cell{font-size:28px}
-.tile .name{font-size:17px;line-height:30px}
-.tile .door{bottom:30px}
 .skin-hand .cell,#pad.skin-hand button{font-size:clamp(36px,6vmin,54px)}
 .skin-pixel .cell,#pad.skin-pixel button{font-size:clamp(20px,3.3vmin,30px)}
 .skin-roman .cell,#pad.skin-roman button{font-size:clamp(18px,2.9vmin,27px)}

@@ -38,7 +38,7 @@ What is in it:
   to the total. XP never touches the shared tables.
 - **Ranks and skins (app only):** XP raises the player's rank. Each rank up to the 17th opens a lock:
   a way of writing digits, then a board, in turn. Any digits go with any board, and a locked skin can
-  be tried for one game. The numbers are in `src/xp.ts`, the skins and their order in `src/skins.ts`,
+  be tried for one game. They are all in the shop, where XP is the only money. The numbers are in `src/xp.ts`, the skins and their order in `src/skins.ts`,
   their looks at the end of `src/style.css`.
 - **Challenge a friend:** a link to the board an Endless run started from, and its keys (`src/duel.ts`). The first one
   sent in a day gives 100 XP in the app.
