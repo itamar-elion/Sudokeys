@@ -22,6 +22,12 @@ It is `contact@example.com` for now, and nobody reads that. When the real one co
 - [ ] One look at the build on an iPhone and on an iPad: a video, the tracking question, sharing, sound
 - [ ] The owner's yes
 
+## What is already filled in at App Store Connect (27 December 2026)
+
+Everything below, as a draft: both languages with their pictures, name, category, age rating, free price, 147 countries,
+the privacy answers (saved, **not published**) and the notes for the reviewer. The version is set to be released by hand,
+so an approval does not put it on sale. Missing: the reviewer's contact (name, phone, e-mail) and a build.
+
 ## Where it is sold
 
 Everywhere but the European Union, for now: there Apple shows a trader's address and phone number on the page, and the
@@ -97,8 +103,11 @@ a security assessment and other filings there.
 
 ## Age rating
 
-No to every kind of violence, sex, horror, gambling, contests, drugs, medical content, chat, user content and web browsing.
-Yes to advertising. It comes out at 4+. Loot boxes: no, a rank always opens the same skin, and nothing is bought.
+No to every kind of violence, sex, horror, gambling, drugs, medical content, chat, user content and web browsing.
+Yes to advertising. Contests: frequent, because the daily challenge ranks players against each other every day, which is
+how Apple defines a contest. That makes it 13+ (12+ in Korea and Vietnam). Loot boxes: no, a rank always opens the same
+skin, and nothing is bought. With contests, Apple does not sell it in Afghanistan and Morocco, and Korea may ask for a
+rating number.
 
 ## App privacy
 
