@@ -1,7 +1,15 @@
-hand.woff2 holds the digits of Caveat, and pixel.woff2 the digits of Press Start 2P, under the licence below.
+These files hold only the digits of a font each (roman.woff2: the letters I, V and X), under the licence below.
 
-Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
-Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P".
+pixel.woff2: Press Start 2P. Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P".
+roman.woff2: Cinzel. Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+pirate.woff2: Pirata One. Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi (www.taip.com.ar / abc.taip.com.ar), with Reserved Font Name 'Pirata'
+brush.woff2: Yuji Boku. Copyright 2021 The Yuji Project Authors (https://github.com/Kinutafontfactory/Yuji)
+bubble.woff2: Chango. Copyright (c) 2011 Fontstage (info@fontstage.com), with Reserved Font Names, 'Chango'
+carved.woff2: Caesar Dressing. Copyright (c) 2011, Open Window (https://profiles.google.com/openwindowfonts/about), with Reserved Font Name "Caesar Dressing".
+leaf.woff2: Trade Winds. Copyright (c) 2011, Sideshow (a DBA of Font Diner, Inc) (www.fontdiner.com), with Reserved Font Name "Trade Winds".
+orbit.woff2: Orbitron. Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
+brass.woff2: Rye. Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com), with Reserved Font Name "Rye".
+spell.woff2: Uncial Antiqua. Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com), with Reserved Font Names "Uncial Antiqua"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

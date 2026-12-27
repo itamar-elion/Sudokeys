@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { duelQuery, readDuel } from '../src/duel';
 import { runFrom } from '../src/game';
-import { BOARDS, DIGITS, digitText, isOpen, noCollection, openedBy, rankFor } from '../src/skins';
 import { comboDrop, comboKey, comboTick, gameXp, newCombo, rankOf } from '../src/xp';
 
 it('gives more for every key that follows closely, up to 50', () => {
@@ -36,18 +35,9 @@ it('pays for care, for the daily challenge, and less for a level won before', ()
   expect(gameXp({ mode: 'level', mistakes: 2, keys: 5 }, c, true)).toBe(25);
   expect(gameXp({ mode: 'daily', mistakes: 0, keys: 0 }, newCombo())).toBe(0);
 });
-it('opens one skin with every rank, digits and boards in turn', () => {
+it('ranks up a little slower every time', () => {
   expect(rankOf(0)).toEqual({ rank: 1, have: 0, need: 300 });
   expect(rankOf(950)).toEqual({ rank: 3, have: 50, need: 900 });
-  expect([1, 2, 3, 4, 17, 18].map(openedBy)).toEqual([undefined, 'outline', 'pastel', 'hand', 'gold', undefined]);
-  const all = [...DIGITS, ...BOARDS];
-  expect(all.map(rankFor).sort((a, b) => a - b)).toEqual([1, 1, ...Array.from({ length: 16 }, (_, k) => k + 2)]);
-  const open = (xp: number) => all.filter((l) => isOpen({ ...noCollection(), xp }, l)).length;
-  expect([0, 299, 300, 900, 40_800, 1e6].map(open)).toEqual([2, 2, 3, 4, 18, 18]);
-});
-it('writes digits the way a skin does', () => {
-  expect(digitText(8, 'roman', 'en')).toBe('VIII');
-  expect([digitText(9, 'letters', 'he'), digitText(9, 'letters', 'en'), digitText(9, 'dice', 'en')]).toEqual(['ט', 'I', '9']);
 });
 
 it('sends a challenge that starts from the same board', () => {

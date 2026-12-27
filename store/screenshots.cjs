@@ -16,15 +16,14 @@ const SHOTS = [
   { id: 'key', en: 'Finish a box, get a key', he: 'מסיימים ריבוע, מקבלים מפתח', back: '#0b6f73', ink: '#fff', level: 32, solve: 1, wait: 420 },
   { id: 'locks', en: 'Open the locks, solve the sudoku', he: 'פותחים מנעולים, פותרים את הסודוקו', back: '#ffcf4d', ink: '#1c2529', level: 124, solve: 0, cells: 4 },
   { id: 'endless', en: 'Endless sudoku: how far can you get?', he: 'סודוקו בלי סוף: כמה רחוק תגיעו?', back: '#b3124f', ink: '#fff', endless: true, solve: 6, cells: 1 },
-  { id: 'skins', en: 'Earn new digits and boards', he: 'מרוויחים ספרות ולוחות חדשים', back: '#6b421e', ink: '#fff', level: 58, solve: 1, wait: 1500, cells: 2, digits: 'hand', board: 'wood' },
-  { id: 'levels', en: '200 levels, at your own pace', he: '200 שלבים, בקצב שלך', back: '#d6eeec', ink: '#0b3a3c', level: 93, map: true },
-  { id: 'night', en: 'A new challenge every day', he: 'אתגר חדש בכל יום', back: '#5a4bc4', ink: '#fff', daily: true, solve: 3, wait: 1500, cells: 1, digits: 'classic', board: 'night' },
+  { id: 'sets', en: 'Win keys, unlock new worlds', he: 'מרוויחים מפתחות, פותחים עולמות', back: '#6b431f', ink: '#fff', level: 58, solve: 1, wait: 1500, cells: 2, set: 'pirates' },
+  { id: 'levels', en: '200 levels, at your own pace', he: '200 שלבים, בקצב שלך', back: '#a5281b', ink: '#fff', level: 93, set: 'rome' },
+  { id: 'night', en: 'A new challenge every day', he: 'אתגר חדש בכל יום', back: '#5a4bc4', ink: '#fff', daily: true, solve: 3, wait: 1500, cells: 1, set: 'space' },
 ];
 
-const solveBoxes = async (page, boxes, wait) => {
+const solveBoxes = async (page, slot, boxes, wait) => {
   for (let done = 0; done < boxes; ) {
-    const finished = await page.evaluate(() => {
-      const slot = { endless: 'game', daily: 'game-daily', level: 'game-level' }[JSON.parse(localStorage.getItem('sudokeys-last'))];
+    const finished = await page.evaluate((slot) => {
       const g = JSON.parse(localStorage.getItem(`sudokeys-${slot}`));
       const boxOf = (i) => Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3);
       const left = {};
@@ -34,7 +33,7 @@ const solveBoxes = async (page, boxes, wait) => {
       document.getElementById(`c${cell}`).click();
       document.querySelector(`#pad [data-digit="${g.solution[cell]}"]`).click();
       return n === 1;
-    });
+    }, slot);
     if (finished) { done++; await page.waitForTimeout(done === boxes ? wait : 950); } else await page.waitForTimeout(25);
   }
 };
@@ -65,17 +64,20 @@ const solveBoxes = async (page, boxes, wait) => {
           put('lang', lang);
           put('sound', false);
           put('progress', { stars, times: {}, finishedAt, opened: [] });
-          put('collection', { xp: 12000, seen: 17, bestCombo: 5, digits: s.digits ?? 'classic', board: s.board ?? 'plain' });
+          const every = (x) => ({ board: x, digits: x, lock: x });
+          const set = s.set ?? 'classic';
+          put('collection', { xp: 12000, coins: 86, seen: 17, bestCombo: 5, own: every(['classic', set]), on: every(set) });
           put('runs', [{ keys: 11, at: Date.now() - day }]);
         }, { s, lang, day });
         await page.goto('http://localhost:4197/?edition=app');
         await page.waitForTimeout(350);
-        const menu = async (k) => { await page.click('#menu'); await page.waitForTimeout(120); await page.click(`#panel button >> nth=${k}`); await page.waitForTimeout(250); };
-        if (s.daily) await menu(1);
-        if (s.endless) await menu(2);
-        if (s.map) await menu(0);
-        if (s.solve) await solveBoxes(page, s.solve, s.wait ?? 1000);
-        if (s.cells) await page.evaluate((k) => { [...document.querySelectorAll('.cell')].filter((c) => !c.disabled && !c.innerHTML)[k]?.click(); }, s.cells);
+        // The menu itself is the picture of a shot that plays nothing.
+        if (s.solve !== undefined) {
+          await page.click(s.daily ? '.ways button >> nth=0' : s.endless ? '.ways button >> nth=1' : '#enter', { force: true });
+          await page.waitForTimeout(2500);
+        }
+        if (s.solve) await solveBoxes(page, s.daily ? 'game-daily' : s.endless ? 'game' : 'game-level', s.solve, s.wait ?? 1000);
+        if (s.cells) await page.evaluate((k) => { [...document.querySelectorAll('.cell')].filter((c) => !c.innerHTML && c.closest('.box').querySelector('.lk.gone'))[k]?.click(); }, s.cells);
         await page.waitForTimeout(s.wait && s.wait < 600 ? 0 : 200);
         const game = (await page.screenshot()).toString('base64');
         const card = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });

@@ -38,7 +38,7 @@ a security assessment and other filings there.
 
 - **Name** (30): Sudokeys
 - **Subtitle** (30): Sudoku with keys and locks
-- **Keywords** (100): puzzle,brain,endless,logic,number,daily,classic,offline,relaxing,mind,training,game,levels,easy,hard
+- **Keywords** (100): puzzle,brain,endless,logic,number,daily,themes,offline,relaxing,mind,training,game,levels,easy,hard
 - **Promotional text** (170): Finish a box and it becomes a key. Open the locks, solve the sudoku, and see how far you get. 200 levels, a new challenge every day, and endless runs.
 - **Description:**
   Sudokeys is sudoku with a twist: every box you finish is a key, and every key opens a lock.
@@ -53,7 +53,7 @@ a security assessment and other filings there.
   One board a day, the same for everyone. Five minutes, three chances, and a shared table.
 
   MAKE IT YOURS
-  Combos earn XP, and XP opens new looks: handwriting, Roman numerals, dots, pixels, and boards of wood, ocean, neon and more. Mix any digits with any board.
+  Spend your keys on whole new worlds: a Roman gate, a pirate's chest, a frozen lake, a spell book and more. Each one has its own board, digits, lock and sound. Mix them any way you like.
 
   CHALLENGE A FRIEND
   Send a link to the very board you played, and see who collects more keys.
@@ -67,7 +67,7 @@ a security assessment and other filings there.
 
 - **Name:** Sudokeys
 - **Subtitle:** סודוקו עם מפתחות ומנעולים
-- **Keywords:** סודוקו,חשיבה,היגיון,מספרים,חידות,מוח,יומי,מבוגרים,קלאסי,אופליין,שלבים,אתגר,רגוע,sudoku,פאזל
+- **Keywords:** סודוקו,חשיבה,היגיון,מספרים,חידות,מוח,יומי,מבוגרים,אופליין,שלבים,אתגר,רגוע,sudoku,פאזל
 - **Promotional text:** כל ריבוע שמסיימים הופך למפתח. פותחים מנעולים, פותרים את הסודוקו ורואים כמה רחוק מגיעים. 200 שלבים, אתגר חדש בכל יום ומשחק בלי סוף.
 - **Description:**
   Sudokeys הוא סודוקו עם טוויסט: כל ריבוע שמסיימים הוא מפתח, וכל מפתח פותח מנעול.
@@ -82,7 +82,7 @@ a security assessment and other filings there.
   לוח אחד ביום, זהה לכולם. חמש דקות, שלושה ניסיונות וטבלה משותפת.
 
   העיצוב שלכם
-  קומבו נותן XP, ו־XP פותח מראה חדש: כתב יד, ספרות רומיות, נקודות, פיקסלים, ולוחות של עץ, ים, ניאון ועוד. אפשר לשלב כל ספרות עם כל לוח.
+  עם המפתחות קונים עולמות שלמים: שער רומי, תיבה של פיראטים, אגם קפוא, ספר כישופים ועוד. לכל עולם לוח, ספרות, מנעול וצליל משלו, ואפשר לערבב ביניהם איך שרוצים.
 
   אתגר לחבר
   שולחים קישור לאותו לוח בדיוק, ורואים מי אוסף יותר מפתחות.
@@ -105,8 +105,8 @@ a security assessment and other filings there.
 
 No to every kind of violence, sex, horror, gambling, drugs, medical content, chat, user content and web browsing.
 Yes to advertising. Contests: frequent, because the daily challenge ranks players against each other every day, which is
-how Apple defines a contest. That makes it 13+ (12+ in Korea and Vietnam). Loot boxes: no, a rank always opens the same
-skin, and nothing is bought. With contests, Apple does not sell it in Afghanistan and Morocco, and Korea may ask for a
+how Apple defines a contest. That makes it 13+ (12+ in Korea and Vietnam). Loot boxes: no, the chest after a level
+always holds the same keys, the shop shows what each key buys, and nothing is sold for money. With contests, Apple does not sell it in Afghanistan and Morocco, and Korea may ask for a
 rating number.
 
 ## App privacy
@@ -129,7 +129,7 @@ Sudokeys is a sudoku with its own rule: finishing a 3×3 box gives a key, and a 
 screen) the player opens every lock and then solves the board. In Endless and the daily challenge a finished box locks
 and another opens with new digits, so one board can go on for ever.
 
-No account is needed. The game is inside the app: levels, Endless, skins and saving all work offline. Only the shared tables, adverts and
+No account is needed. The game is inside the app: levels, Endless, the shop and saving all work offline. Only the shared tables, adverts and
 links to a challenge need a connection. It uses the iPhone's vibration and share sheet.
 
 Where the tracking question appears: it comes before the first video. Tap Hint four times in a level, then Watch a video.

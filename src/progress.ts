@@ -3,7 +3,7 @@ import { WORLDS, WORLD_SIZE, firstLevel, worldOf } from './levels';
 
 /** From this world on, finishing a world starts a wait before the next one opens. */
 export const FIRST_WAITING_WORLD = 3;
-export const WORLD_WAIT_HOURS = 24;
+export const WORLD_WAIT_HOURS = 4;
 
 export interface Progress {
   /** Best stars for each level that was won. */
