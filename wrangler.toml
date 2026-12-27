@@ -9,5 +9,5 @@ database_name = "sudokeys"
 database_id = "bc1fbf4b-f807-4f44-8927-de5e3b0344d0"
 
 [vars]
-# Shown on the privacy page. A placeholder: put a real address here before a store release.
-CONTACT_EMAIL = "contact@example.com"
+# Shown on the privacy page, which is also the support page. Everywhere else it is written: docs/STORE.md.
+CONTACT_EMAIL = "sudokeys.en@gmail.com"
