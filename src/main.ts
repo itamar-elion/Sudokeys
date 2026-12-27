@@ -2,20 +2,21 @@ import '@fontsource-variable/rubik';
 import './style.css';
 import { demoAds } from './ads';
 import { beginRun, count, deleteScores, endRunOnline, getTable, sendCounts, sendPending, type Table } from './api';
+import { duelQuery, readDuel, type Duel } from './duel';
 import { pickEdition } from './edition';
 import { BOXES, BOX_CELLS, CELLS, PEERS, boxOf } from './engine';
-import { RULES, chancesLeft, endlessSetup, guideGame, keySeconds, logVideo, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
+import { RULES, chancesLeft, runFrom, guideGame, keySeconds, logVideo, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
 import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelLocks, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { nickname } from './nickname';
-import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, tellScheme } from './native';
+import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, tellScheme } from './native';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
 import { BOARDS, LOOKS, digitHtml, digitText, isOpen, kindOf, openedBy, rankFor, type BoardLook, type Digits, type Kind, type Look } from './skins';
 import { setSound, sound } from './sound';
 import { XP, comboDrop, comboKey, comboSeconds, comboTick, gameXp, newCombo, rankOf } from './xp';
-import { addRun, bestKeys, collection, dailyResults, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveCollection, saveDaily, saveGame, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
+import { addRun, bestKeys, collection, dailyResults, daysPlayed, mayAskReview, guideSeen, lastMode, moveOldLevel, needsGuide, noteVisit, progress, saveCollection, saveDaily, saveGame, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -96,6 +97,7 @@ function drawStats(): void {
 
 /** The next number of keys worth reaching in Endless: breaking the record, or a round number. */
 const chase = () => {
+  if (game.duel && game.keys <= game.duel) return game.duel + 1;
   const best = bestKeys();
   if (best >= 3 && game.keys <= best) return best + 1;
   return [3, 5, 10, 15, 20].find((n) => n > game.keys) ?? (Math.floor(game.keys / 10) + 1) * 10;
@@ -351,7 +353,7 @@ function askForget(): void {
 
 // ---------- play ----------
 const intro = () => say(
-  game.mode === 'guide' ? t('guideFill') : game.mode === 'level' ? t(game.locks?.length === 1 ? 'introLevel1' : 'introLevel', { n: game.locks?.length ?? 0 }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless', { n: RULES.dailySeconds / 60 }),
+  game.mode === 'guide' ? t('guideFill') : game.duel ? t('duelIntro', { n: game.duel }) : game.mode === 'level' ? t(game.locks?.length === 1 ? 'introLevel1' : 'introLevel', { n: game.locks?.length ?? 0 }) : t(game.mode === 'daily' ? 'dailyIntro' : 'introEndless', { n: RULES.dailySeconds / 60 }),
 );
 
 function play(g: Game): void {
@@ -371,13 +373,25 @@ const start = (setup: Setup) => {
   play(startGame(setup));
 };
 /** Goes back to an unfinished run or ends it for a new one. Without one, starts. */
+const freshRun = () => runFrom(Math.floor(Math.random() * 2 ** 31));
 function playEndless(): void {
   const run = game.mode === 'endless' && !game.over ? game : savedGame('endless');
-  if (!run) return start(endlessSetup());
+  if (!run) return start(freshRun());
   const resume = () => { if (run === game) closePanel(); else play(run); };
   if (!run.started) return resume();
   panel(t('runOpen'), t('collected', { n: run.keys }), [
-    [t('resume'), resume, true], [t('newRun'), () => { award(run); closeRun(run); void endRunOnline(run); count('endless_end'); start(endlessSetup()); }], [t('menu'), showMenu],
+    [t('resume'), resume, true], [t('newRun'), () => { award(run); closeRun(run); void endRunOnline(run); count('endless_end'); start(freshRun()); }], [t('menu'), showMenu],
+  ]);
+}
+/** A friend's link: the same start, and their keys to beat. It never ends a run that is under way without asking. */
+function offerDuel(duel: Duel): void {
+  const run = savedGame('endless');
+  panel(t('duelTitle'), t('duelAbout', { n: duel.keys }), [
+    [t('duelPlay'), () => {
+      if (run?.started) { award(run); closeRun(run); void endRunOnline(run); }
+      play({ ...startGame(runFrom(duel.seed)), duel: duel.keys });
+    }, true],
+    [t('menu'), showMenu],
   ]);
 }
 /** Ends an endless run, with its keys counted. */
@@ -408,11 +422,30 @@ function resumeGame(g: Game): void {
   if (g.seconds && g.started) pause();
 }
 
-const shareAction = (text: string, primary = false): Action => [t('share'), () => void shareText(text).then((r) => {
+const shareAction = (text: string, primary = false, label = t('share'), query = '', then = () => {}): Action => [label, () => void shareText(text, query).then((r) => {
   if (r === 'shared' || r === 'copied') count('share');
   if (r === 'copied') say(t('copied'));
+  if (r === 'shared' || r === 'copied') then();
   if (r === 'failed') say(t('shareFailed'));
 }), primary];
+
+/** A challenge to a friend from this run's start. The first of the day gives XP too. */
+function duelAction(g: Game): Action {
+  const gift = inApp && collection().shared !== localDay();
+  return shareAction(t('duelShare', { n: g.keys }), false, gift ? t('duelSendXp', { n: XP.challenge }) : t('duelSend'), duelQuery({ seed: g.seed, keys: g.keys }), () => {
+    const c = collection();
+    if (!inApp || c.shared === localDay()) return;
+    saveCollection({ ...c, xp: c.xp + XP.challenge, shared: localDay() });
+    say(t('gained', { n: XP.challenge }));
+  });
+}
+/**
+ * Asks for a rating right after a good moment, and only of someone who keeps coming back: from the third day of play,
+ * and not again for four months.
+ */
+function maybeAskReview(): void {
+  if (inPhoneApp && daysPlayed() >= 3 && mayAskReview(Date.now())) setTimeout(askReview, 1800);
+}
 
 /** The first digit or note of a run against the clock asks the server for its number. */
 function noteStart(g: Game): void {
@@ -433,6 +466,8 @@ function endRun(mistake = ''): void {
   // When there is nothing to hand in, the table still shows how the others did.
   const table = sharedTable(endRunOnline(game).then((x) => x ?? getTable(mode === 'daily' ? 'daily' : 'endless', day)));
   const best = bestKeys();
+  const { duel } = game;
+  if (isBest && keys >= 5) maybeAskReview();
   const xp = award(game);
   const body = document.createElement('div');
   if (xp) body.append(xpBlock(xp, isBest || mode !== 'endless' || best - keys > 3 || !keys ? '' : t(best - keys ? 'nearRecord' : 'nearRecord1', { n: best - keys + 1 })));
@@ -445,9 +480,10 @@ function endRun(mistake = ''): void {
   }
   closeRun(game);
   const why = t(mistake ? 'outOfChances' : game.secondsLeft > 0 ? 'runOver' : 'timeUp');
-  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}`, withLock([
-    [t('newGame'), () => start(endlessSetup()), true],
-    ...(keys ? [shareAction(t('shareEndless', { n: keys }))] : []),
+  const against = duel ? `. ${t(keys > duel ? 'duelWon' : keys === duel ? 'duelEven' : 'duelLost', { n: duel })}` : '';
+  panel(isBest ? t('newBest') : why, `${isBest ? `${why}. ` : ''}${mistake ? `${mistake}. ` : ''}${collected}${against}`, withLock([
+    [t('newGame'), () => start(freshRun()), true],
+    ...(keys ? [duelAction(game)] : []),
     [t('scores'), () => showScores('endless')], [t('menu'), showMenu],
   ]), body);
 }
@@ -598,6 +634,7 @@ function showWin(previousBest: number | undefined, xp: Award | null): void {
   if (level < LEVELS && levelOpen(level + 1, p, now, store.isPro())) {
     actions.unshift([t('nextLevel', { n: level + 1 }), () => start(levelSetup(level + 1)), true]);
   } else if (level < LEVELS) actions.unshift([t('toWorlds'), () => showWorld(worldOf(level + 1)), true]);
+  if (worldDone && previousBest === undefined) maybeAskReview();
   const title = worldDone ? t('worldDone', { n: worldOf(level) }) : t('levelDone', { n: level });
   const lines = [mistakes ? t('mistakesN', { n: mistakes }) : t('clean')];
   if (seconds !== null) {
@@ -845,7 +882,7 @@ function home(): void {
     }
   } else {
     // The daily challenge opens the site. Once it is done, a run of Endless waits behind the result.
-    if (dailyResults()[localDay()]) play(savedGame('endless') ?? startGame(endlessSetup()));
+    if (dailyResults()[localDay()]) play(savedGame('endless') ?? startGame(freshRun()));
     showDaily();
   }
 }
@@ -941,5 +978,12 @@ if (visit === 'first') count('first_open');
 if (visit === 'nextDay') count('back_next_day');
 if (visit === 'afterWeek') count('back_after_week');
 void sendPending();
+const duel = readDuel(location.search);
 if (needsGuide()) startGuide();
 else home();
+if (duel) {
+  // The link has done its work: loading the page again goes back to the game.
+  history.replaceState(null, '', location.pathname + (inApp && !inPhoneApp ? '?edition=app' : ''));
+  if (needsGuide()) afterGuide = () => { home(); offerDuel(duel); };
+  else offerDuel(duel);
+}

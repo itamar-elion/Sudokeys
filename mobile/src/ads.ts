@@ -1,8 +1,10 @@
 /**
  * Google AdMob. Google's own test videos play unless a build is given real units, so nobody in a test version
- * can create false traffic. Requests are non-personalised, so Apple's tracking question isn't needed.
+ * can create false traffic. Apple's tracking question comes before the first video, and only a yes allows
+ * personalised adverts.
  */
 import { Platform } from 'react-native';
+import { getTrackingPermissionsAsync, requestTrackingPermissionsAsync } from 'expo-tracking-transparency';
 import mobileAds, {
   AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, RewardedAd, RewardedAdEventType, TestIds,
 } from 'react-native-google-mobile-ads';
@@ -39,6 +41,16 @@ export function prepareAds(): Promise<boolean> {
   return ready;
 }
 
+/** Asks once, when a video is about to play, so that it is clear what the question is about. */
+async function mayTrack(): Promise<boolean> {
+  try {
+    const now = await getTrackingPermissionsAsync();
+    return (now.canAskAgain && !now.granted ? await requestTrackingPermissionsAsync() : now).granted;
+  } catch {
+    return false;
+  }
+}
+
 export async function showAdChoices(): Promise<void> {
   await AdsConsent.showPrivacyOptionsForm().catch(() => {});
 }
@@ -46,8 +58,9 @@ export async function showAdChoices(): Promise<void> {
 /** One video. True only once Google says the reward was earned. */
 export async function showRewarded(): Promise<boolean> {
   if (!(await prepareAds())) return false;
+  const personal = await mayTrack();
   return new Promise((resolve) => {
-    const ad = RewardedAd.createForAdRequest(UNIT, { requestNonPersonalizedAdsOnly: true });
+    const ad = RewardedAd.createForAdRequest(UNIT, { requestNonPersonalizedAdsOnly: !personal });
     let earned = false;
     const done = (result: boolean) => {
       clearTimeout(timer);

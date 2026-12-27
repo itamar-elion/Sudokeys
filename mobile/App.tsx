@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Linking, Share, StyleSheet, View, useColorScheme } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import * as StoreReview from 'expo-store-review';
 import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
@@ -16,6 +17,7 @@ type Message =
   | { type: 'share'; text: string }
   | { type: 'ad'; id: number }
   | { type: 'bar'; style: 'light' | 'dark' | 'auto' }
+  | { type: 'review' }
   | { type: 'adChoices' };
 
 /** Puts back what the web view may have lost, before the game starts. */
@@ -47,7 +49,9 @@ export default function App() {
     else if (m.type === 'share') Share.share({ message: m.text }).catch(() => {});
     else if (m.type === 'ad') tell({ type: 'ad', id: m.id, earned: await showRewarded() });
     else if (m.type === 'bar') setBar(m.style);
-    else if (m.type === 'adChoices') await showAdChoices();
+    else if (m.type === 'review') {
+      if (await StoreReview.isAvailableAsync()) await StoreReview.requestReview().catch(() => {});
+    } else if (m.type === 'adChoices') await showAdChoices();
   };
 
   return (

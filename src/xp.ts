@@ -8,6 +8,8 @@ export const XP = {
   clean: 1.5,
   oneMistake: 1.25,
   daily: 100,
+  /** The first challenge sent to a friend in a day. */
+  challenge: 100,
   /** A level that was already won. */
   again: 0.25,
 } as const;

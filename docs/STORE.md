@@ -1,0 +1,127 @@
+# The App Store page
+
+What goes into App Store Connect for Sudokeys (app 6852093224). **Nothing is sent for review until the owner says so,
+and not before the real contact address is in.** Every release after the first starts from here too.
+
+## The contact address: every place that holds it
+
+It is `contact@example.com` for now, and nobody reads that. When the real one comes, change all of these:
+
+1. `wrangler.toml`, `CONTACT_EMAIL`: the privacy page shows it, and the page is also the support page.
+2. App Store Connect, App Review Information, on the version's page: the e-mail Apple writes to about the review.
+3. App Store Connect, TestFlight, Test Information: the feedback e-mail. Only needed for testers from outside the team.
+4. This file.
+
+## Before sending it for review
+
+- [ ] The real contact address, in the places above
+- [ ] The version in `mobile/app.json` set to 1.0.0, to match the version at App Store Connect
+- [ ] `store.yml` run at Expo (real adverts), and that build picked on the version's page. `testflight.yml` builds have
+      Google's test videos, and Apple turns those down
+- [ ] AdMob: a consent message (Privacy & messaging) for Sudokeys, and the app linked to its store page once it is live
+- [ ] One look at the build on an iPhone and on an iPad: a video, the tracking question, sharing, sound
+- [ ] The owner's yes
+
+## Where it is sold
+
+Everywhere but the European Union, for now: there Apple shows a trader's address and phone number on the page, and the
+owner is waiting until the apps earn enough to pay for a PO box. Free, with no purchases (Pro is hidden until it exists). Mainland China is off as well: Apple asks for
+a security assessment and other filings there.
+
+## English (U.S.), the main language
+
+- **Name** (30): Sudokeys: Endless Sudoku
+- **Subtitle** (30): Brain puzzle of keys and locks
+- **Keywords** (100): number,logic,daily,classic,offline,relaxing,mind,training,game,grid,levels,skins,seniors,easy,hard
+- **Promotional text** (170): Finish a box and it becomes a key. Open the locks, solve the sudoku, and see how far you get. 200 levels, a new challenge every day, and endless runs.
+- **Description:**
+  Sudokeys is sudoku with a twist: every box you finish is a key, and every key opens a lock.
+
+  LEVELS
+  Some of the boxes are locked. Solve the open ones, open the rest, and finish the whole board. 200 levels go from one lock to five. There is no countdown, so take all the time you like. Every level can be solved by logic alone, with no guessing.
+
+  ENDLESS
+  Finish a box, and another one opens with new digits. Every key adds time to the clock. How many can you collect before it runs out?
+
+  DAILY CHALLENGE
+  One board a day, the same for everyone. Five minutes, three chances, and a shared table.
+
+  MAKE IT YOURS
+  Combos earn XP, and XP opens new looks: handwriting, Roman numerals, dots, pixels, and boards of wood, ocean, neon and more. Mix any digits with any board.
+
+  CHALLENGE A FRIEND
+  Send a link to the very board you played, and see who collects more keys.
+
+  EASY ON THE EYES
+  Large, clear digits, dark mode, notes and hints. Made for iPhone and iPad.
+
+  Free to play, with no account. The levels work offline. Watching a short video is always your choice, for more hints, extra time or the next world.
+
+## עברית
+
+- **Name:** Sudokeys: סודוקו עם מפתחות
+- **Subtitle:** פותרים ריבוע, פותחים מנעול
+- **Keywords:** סודוקו,חשיבה,היגיון,מספרים,חידות,מוח,יומי,מבוגרים,קלאסי,אופליין,שלבים,אתגר,רגוע,sudoku,פאזל
+- **Promotional text:** כל ריבוע שמסיימים הופך למפתח. פותחים מנעולים, פותרים את הסודוקו ורואים כמה רחוק מגיעים. 200 שלבים, אתגר חדש בכל יום ומשחק בלי סוף.
+- **Description:**
+  Sudokeys הוא סודוקו עם טוויסט: כל ריבוע שמסיימים הוא מפתח, וכל מפתח פותח מנעול.
+
+  שלבים
+  חלק מהריבועים נעולים. פותרים את הפתוחים, פותחים את השאר ומשלימים את כל הלוח. 200 שלבים, ממנעול אחד ועד חמישה. אין שעון שרץ, אז אפשר לקחת את הזמן. כל שלב נפתר בהיגיון בלבד, בלי ניחושים.
+
+  ENDLESS
+  מסיימים ריבוע, ובמקומו נפתח אחר עם ספרות חדשות. כל מפתח מוסיף זמן לשעון. כמה תספיקו לאסוף?
+
+  אתגר יומי
+  לוח אחד ביום, זהה לכולם. חמש דקות, שלושה ניסיונות וטבלה משותפת.
+
+  העיצוב שלכם
+  קומבו נותן XP, ו־XP פותח מראה חדש: כתב יד, ספרות רומיות, נקודות, פיקסלים, ולוחות של עץ, ים, ניאון ועוד. אפשר לשלב כל ספרות עם כל לוח.
+
+  אתגר לחבר
+  שולחים קישור לאותו לוח בדיוק, ורואים מי אוסף יותר מפתחות.
+
+  נוח לעיניים
+  ספרות גדולות וברורות, מצב כהה, הערות ורמזים. לאייפון ולאייפד.
+
+  המשחק בחינם ובלי חשבון. השלבים עובדים גם בלי אינטרנט. סרטון קצר הוא תמיד בחירה שלכם, בשביל רמזים, זמן נוסף או העולם הבא.
+
+## The rest of the page
+
+- **Support URL, privacy policy URL:** https://sudokeys.pages.dev/privacy
+- **Marketing URL:** https://sudokeys.pages.dev/
+- **Category:** Games, with Puzzle and Board. **Copyright:** 2026 Sudokeys
+- **Content rights:** no third-party content. (The fonts and sounds are free to use or made here.)
+- **Pictures:** `npm run build && node store/screenshots.cjs` makes them, from the game itself: 1320×2868 for the iPhone,
+  2064×2752 and 1668×2420 for the two iPads, six each, in English and Hebrew.
+
+## Age rating
+
+No to every kind of violence, sex, horror, gambling, contests, drugs, medical content, chat, user content and web browsing.
+Yes to advertising. It comes out at 4+. Loot boxes: no, a rank always opens the same skin, and nothing is bought.
+
+## App privacy
+
+From Google's list for its advert library, plus our own tables:
+
+| Data | From | For | Linked to the person | Used to track |
+|---|---|---|---|---|
+| Coarse location (from the internet address) | adverts | third-party advertising, analytics | yes | yes |
+| Device ID | adverts | third-party advertising, analytics | yes | yes |
+| Product interaction | adverts | third-party advertising, analytics | yes | yes |
+| Advertising data | adverts | third-party advertising, analytics | yes | yes |
+| Crash data, performance data | adverts | third-party advertising, analytics | no | no |
+| User ID (a random number, kept scrambled) | our tables | app functionality | yes | no |
+| Gameplay content (keys and mistakes) | our tables | app functionality | yes | no |
+
+## Notes for the reviewer
+
+Sudokeys is a sudoku with its own rule: finishing a 3×3 box gives a key, and a key opens a locked box. In a level (the first
+screen) the player opens every lock and then solves the board. In Endless and the daily challenge a finished box locks
+and another opens with new digits, so one board can go on for ever.
+
+No account is needed. The game is inside the app: levels, Endless, skins and saving all work offline. Only the shared tables, adverts and
+links to a challenge need a connection. It uses the iPhone's vibration and share sheet.
+
+Where the tracking question appears: it comes before the first video. Tap Hint four times in a level, then Watch a video.
+The game is the same whichever answer is given. Videos are always the player's choice.

@@ -1,0 +1,27 @@
+# Builds the version meant for the App Store, with the real advert unit, and uploads it. Only when the owner asks for a
+# release: watching real adverts in a test version creates false traffic at AdMob. For testing, use testflight.yml.
+# It is offered to players only once it is sent for review by hand, at App Store Connect.
+name: Store build
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ workflow.filename }}
+  cancel_in_progress: false
+
+jobs:
+  build:
+    name: Build for the iPhone
+    type: build
+    params:
+      platform: ios
+      profile: store
+  testflight:
+    name: Send to TestFlight
+    # The `testflight` type needs a paid plan at Expo. This one is free, and only uploads: nothing reaches the App Store.
+    type: submit
+    needs: [build]
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: store

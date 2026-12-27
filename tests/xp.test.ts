@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { duelQuery, readDuel } from '../src/duel';
+import { runFrom } from '../src/game';
 import { BOARDS, DIGITS, digitText, isOpen, noCollection, openedBy, rankFor } from '../src/skins';
 import { comboDrop, comboKey, comboTick, gameXp, newCombo, rankOf } from '../src/xp';
 
@@ -46,4 +48,12 @@ it('opens one skin with every rank, digits and boards in turn', () => {
 it('writes digits the way a skin does', () => {
   expect(digitText(8, 'roman', 'en')).toBe('VIII');
   expect([digitText(9, 'letters', 'he'), digitText(9, 'letters', 'en'), digitText(9, 'dice', 'en')]).toEqual(['ט', 'I', '9']);
+});
+
+it('sends a challenge that starts from the same board', () => {
+  const setup = runFrom(123456789);
+  expect(runFrom(123456789)).toEqual(setup);
+  const query = duelQuery({ seed: setup.seed, keys: 14 });
+  expect(readDuel(query)).toEqual({ seed: 123456789, keys: 14 });
+  for (const bad of ['', '?duel=', '?duel=abc', '?duel=abc-0', '?duel=<b>-3', '?duel=zzzzzzz-5']) expect(readDuel(bad)).toBeNull();
 });
