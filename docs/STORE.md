@@ -92,8 +92,8 @@ a security assessment and other filings there.
 - **Marketing URL:** https://sudokeys.pages.dev/
 - **Category:** Games, with Puzzle and Board. **Copyright:** 2026 Sudokeys
 - **Content rights:** no third-party content. (The fonts and sounds are free to use or made here.)
-- **Pictures:** `npm run build && node store/screenshots.cjs` makes them, from the game itself: 1320×2868 for the iPhone,
-  2064×2752 and 1668×2420 for the two iPads, six each, in English and Hebrew.
+- **Pictures:** `npm run build && node store/screenshots.cjs` makes them, from the game itself: 1206×2622 for the iPhone,
+  2007×2853 for the open iPhone Duo and 2064×2752 for the iPad, six each, in English and Hebrew.
 
 ## Age rating
 

@@ -10,7 +10,7 @@ const font = readFileSync(path.join(root, 'node_modules/@fontsource-variable/rub
 const fontHe = readFileSync(path.join(root, 'node_modules/@fontsource-variable/rubik/files/rubik-hebrew-wght-normal.woff2')).toString('base64');
 
 /** Points, scale: the sizes App Store Connect asks for. */
-const SIZES = { iphone: [440, 956, 3], ipad13: [1032, 1376, 2], ipad11: [834, 1210, 2] };
+const SIZES = { iphone: [402, 874, 3], duo: [669, 951, 3], ipad: [1032, 1376, 2] };
 const day = 86_400_000;
 const SHOTS = [
   { id: 'key', en: 'Finish a box, get a key', he: 'מסיימים ריבוע, מקבלים מפתח', back: '#0b6f73', ink: '#fff', level: 32, solve: 1, wait: 420 },
@@ -50,8 +50,8 @@ const solveBoxes = async (page, boxes, wait) => {
         // The game is laid out for the card it is shown in, so that nothing is scaled.
         const phone = size === 'iphone';
         const head = Math.round(h * (phone ? 0.2 : 0.17));
-        const cardW = Math.round(w * (phone ? 0.9 : 0.86));
-        const cardH = h - head - (phone ? 22 : 40);
+        const cardW = Math.round(w * (phone ? 0.95 : 0.88));
+        const cardH = h - head - (phone ? 10 : 36);
         const context = await browser.newContext({ viewport: { width: cardW, height: cardH }, deviceScaleFactor: scale, colorScheme: 'light', locale: lang });
         const page = await context.newPage();
         await page.addInitScript(({ s, lang, day }) => {
@@ -83,7 +83,7 @@ const solveBoxes = async (page, boxes, wait) => {
           @font-face{font-family:R;src:url(data:font/woff2;base64,${font});font-weight:300 900;unicode-range:U+0-2FF,U+2000-206F}
           @font-face{font-family:R;src:url(data:font/woff2;base64,${fontHe});font-weight:300 900;unicode-range:U+590-5FF}
           body{margin:0;background:${s.back};color:${s.ink};font-family:R;height:${h}px;overflow:hidden;display:grid;grid-template-rows:${head}px auto;justify-items:center}
-          h1{align-self:center;margin:0;width:88%;text-align:center;text-wrap:balance;font-weight:700;line-height:1.08;font-size:${phone ? 44 : Math.round(w * 0.066)}px}
+          h1{align-self:center;margin:0;width:88%;text-align:center;text-wrap:balance;font-weight:700;line-height:1.08;font-size:${phone ? 41 : Math.round(w * 0.066)}px}
           img{width:${cardW}px;height:${cardH}px;border-radius:${phone ? 34 : 30}px;display:block}</style><h1>${s[lang]}</h1><img src="data:image/png;base64,${game}">`);
         await card.evaluate(() => Promise.all([document.fonts.ready, document.images[0].decode()]));
         await card.screenshot({ path: path.join(out, lang, `${size}-${n + 1}-${s.id}.jpg`), type: 'jpeg', quality: 92 });

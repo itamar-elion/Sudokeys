@@ -190,8 +190,8 @@ button,header,#msg,#combo,#board{-webkit-user-select:none;user-select:none;-webk
 main{grid-template-rows:auto auto auto 1fr auto}
 #wrap{grid-area:1/1/6/2}
 #pad button{height:40px}}
-/* Tablets: the same game, larger. */
-@media(min-width:700px) and (min-height:700px){
+/* Tablets, and an iPhone Duo that is open (669 by 951): the same game, larger. */
+@media(min-width:620px) and (min-height:700px){
 main{--big:min(88vw,820px,100dvh - 390px);--w:var(--big);gap:18px}
 #combo:not([hidden])~#wrap{--w:var(--big)}
 header,#msg,#pad,#tools,#combo{max-width:var(--big)}
