@@ -43,6 +43,9 @@ vibration, sharing, a video, the notification of a new world, and progress after
   DAILY CHALLENGE
   One board a day, the same for everyone. Five minutes, three chances, and a shared table.
 
+  MAKE IT YOURS
+  Spend your keys on whole new worlds: a Roman gate, a pirate's chest, a frozen lake, a spell book and more. Each one has its own board, digits, lock and sound. Mix them any way you like.
+
   CHALLENGE A FRIEND
   Send a link to the very board you played, and see who collects more keys.
 
@@ -50,8 +53,6 @@ vibration, sharing, a video, the notification of a new world, and progress after
   Large, clear digits, notes and hints. For phones and tablets.
 
   Free to play, with no account. The levels work offline. Watching a short video is always your choice, for more hints, extra time or the next world.
-
-  (A paragraph about the sets and the shop goes in once they are in the game.)
 
 ## עברית
 
@@ -69,6 +70,9 @@ vibration, sharing, a video, the notification of a new world, and progress after
 
   אתגר יומי
   לוח אחד ביום, זהה לכולם. חמש דקות, שלושה ניסיונות וטבלה משותפת.
+
+  הסגנון שלך
+  עם המפתחות קונים עולמות שלמים: שער רומי, תיבה של פיראטים, אגם קפוא, ספר כישופים ועוד. לכל עולם לוח, ספרות, מנעול וצליל משלו, ואפשר לערבב ביניהם איך שרוצים.
 
   אתגר לחבר
   שולחים קישור לאותו לוח בדיוק, ורואים מי אוסף יותר מפתחות.
