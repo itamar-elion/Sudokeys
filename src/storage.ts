@@ -112,10 +112,17 @@ export function forgetPlayer(): void {
 }
 
 /** Notes a visit. Returns what it was, once a day, or null for another visit on the same day. */
+export const daysPlayed = () => read<{ days?: number } | null>('visits', null)?.days ?? 0;
+/** True at most once in four months. */
+export function mayAskReview(now: number): boolean {
+  if (now - read('review', 0) < 120 * 86_400_000) return false;
+  write('review', now);
+  return true;
+}
 export function noteVisit(day: string): 'first' | 'nextDay' | 'afterWeek' | 'other' | null {
-  const v = read<{ first: string; last: string } | null>('visits', null);
+  const v = read<{ first: string; last: string; days?: number } | null>('visits', null);
   if (v?.last === day) return null;
-  write('visits', { first: v?.first ?? day, last: day });
+  write('visits', { first: v?.first ?? day, last: day, days: (v?.days ?? (v ? 1 : 0)) + 1 });
   if (!v) return 'first';
   const days = Math.round((Date.parse(day) - Date.parse(v.first)) / 86_400_000);
   return days === 1 ? 'nextDay' : days === 7 ? 'afterWeek' : 'other';

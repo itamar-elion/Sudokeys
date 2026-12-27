@@ -40,6 +40,8 @@ What is in it:
   a way of writing digits, then a board, in turn. Any digits go with any board, and a locked skin can
   be tried for one game. The numbers are in `src/xp.ts`, the skins and their order in `src/skins.ts`,
   their looks at the end of `src/style.css`.
+- **Challenge a friend:** a link to the board an Endless run started from, and its keys (`src/duel.ts`). The first one
+  sent in a day gives 100 XP in the app.
 - **Sharing:** the result of any finished game goes out through the phone's share sheet, or to the
   clipboard on a computer.
 - Hebrew and English, light and dark, phone and keyboard.
@@ -117,3 +119,6 @@ cd mobile && npm ci && npx expo start  # needs a development build, because of t
 
 **TestFlight, only when the owner asks:** at expo.dev, Workflows, `testflight.yml`, on `dev`. Expo holds the signing and
 the App Store Connect key, and builds from GitHub, so no computer is needed.
+
+**The App Store:** `docs/STORE.md` has the page's texts, the answers to Apple's questions, what is left before a release,
+and every place that holds the contact address. `store.yml` makes the build with real adverts.

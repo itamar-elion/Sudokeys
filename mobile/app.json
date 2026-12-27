@@ -53,12 +53,22 @@
             "cstr6suwn9.skadnetwork"
           ]
         }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "It lets the short videos you choose to watch show adverts that fit you better. The game plays the same either way."
+        }
       ]
     ],
     "extra": {
       "eas": {
         "projectId": "a4bab288-f565-43bf-a75e-bd1f8e8bf849"
       }
+    },
+    "locales": {
+      "en": "./locales/en.json",
+      "he": "./locales/he.json"
     }
   }
 }

@@ -76,6 +76,8 @@ export interface Game extends Setup {
   extraTimeUsed: boolean;
   over: boolean;
   log: LogEntry[];
+  /** How many keys a friend got from the same start, in a challenge. */
+  duel?: number;
   /** The combo and the XP so far. Only the app keeps one. */
   combo?: Combo;
   /** The server's number for this run: '' before it is asked for, '-' without one. */
@@ -141,6 +143,8 @@ export function startGame(setup: Setup): Game {
   };
 }
 
+/** An Endless run that anyone can start again from its number: the same board, and the same boxes for the same moves. */
+export const runFrom = (seed: number): Setup => ({ ...endlessSetup(boardRnd(seed, [3])), seed });
 export function endlessSetup(rnd: Rnd = Math.random): Setup {
   return {
     mode: 'endless', level: 0, day: '', seed: Math.floor(rnd() * 2 ** 31), goal: 0, difficulty: null,

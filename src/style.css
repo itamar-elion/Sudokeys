@@ -190,3 +190,35 @@ button,header,#msg,#combo,#board{-webkit-user-select:none;user-select:none;-webk
 main{grid-template-rows:auto auto auto 1fr auto}
 #wrap{grid-area:1/1/6/2}
 #pad button{height:40px}}
+/* Tablets: the same game, larger. */
+@media(min-width:700px) and (min-height:700px){
+main{--big:min(88vw,820px,100dvh - 390px);--w:var(--big);gap:18px}
+#combo:not([hidden])~#wrap{--w:var(--big)}
+header,#msg,#pad,#tools,#combo{max-width:var(--big)}
+h1{font-size:40px}
+.stat{font-size:17px}
+.stat b{font-size:32px}
+#msg{font-size:20px;min-height:28px}
+#combo{height:32px;grid-template-columns:76px 1fr minmax(90px,auto)}
+#combo b{font-size:20px;line-height:32px}
+#combo span{font-size:18px}
+.cell{font-size:clamp(28px,4.6vmin,42px)}
+.cell small{font-size:clamp(12px,1.7vmin,17px)}
+#pad button{height:72px;font-size:34px}
+#pad .dots{height:42px;width:42px}
+#tools button,.panel button{min-height:60px;font-size:19px}
+.panel{font-size:19px;gap:14px;padding:5% 12%}
+.panel h2{font-size:36px}
+.panel .quiet,.panel button.link{font-size:17px}
+.panel button.link{min-height:0}
+.panel .levels button{font-size:22px}
+.panel .skins .tile{height:128px;padding-bottom:30px;min-height:0}
+.tile .cell,.trial .cell{font-size:28px}
+.tile .name{font-size:17px;line-height:30px}
+.tile .door{bottom:30px}
+.skin-hand .cell,#pad.skin-hand button{font-size:clamp(36px,6vmin,54px)}
+.skin-pixel .cell,#pad.skin-pixel button{font-size:clamp(20px,3.3vmin,30px)}
+.skin-roman .cell,#pad.skin-roman button{font-size:clamp(18px,2.9vmin,27px)}
+.xp .gained{font-size:46px}
+#pop{font-size:30px}
+}

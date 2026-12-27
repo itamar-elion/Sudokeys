@@ -4,28 +4,32 @@ interface Env { CONTACT_EMAIL?: string }
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const en = {
-  dir: 'ltr', title: 'Privacy', other: 'עברית', back: 'Back to the game', updated: 'Last changed: 25 December 2026',
+  dir: 'ltr', title: 'Privacy', other: 'עברית', back: 'Back to the game', updated: 'Last changed: 27 December 2026',
   parts: [
-    ['On your device', 'Your games, stars, times and settings are kept in your browser. They are not sent to us. Clearing the site’s data in your browser deletes them.'],
+    ['On your device', 'Your games, stars, times and settings are kept in your browser, or on your phone in the app. They are not sent to us. Clearing the site’s data, or deleting the app, deletes them.'],
     ['Shared score tables', 'When you put in the first digit of a daily challenge or an Endless run, the game asks our server for a run number, and when the run ends it sends the moves of that run so that the score can be checked. We keep the number of keys, the number of mistakes, the time it was handed in, and a made-up nickname such as “Swift Fox 27”. You are told apart from other players by a random number made on your device. The server keeps only a scrambled form (a hash) of it. Other players see the nickname, the keys and the mistakes. The moves are checked and not kept.'],
     ['How long', 'Daily scores are deleted after about 60 days, and run numbers after about two days. Your best Endless score stays until you delete it.'],
     ['Deleting your scores', 'In the game: Menu, High scores, Delete my scores. It removes everything the server keeps about you, at once.'],
     ['Counting', 'We count how often things happen each day over all players together, such as how many daily challenges were finished. The totals hold no player, device or address. If your browser asks not to be tracked, it doesn’t take part.'],
-    ['What we don’t do', 'No account, no cookies, no adverts on this site, and we don’t sell or share data. Your name, contacts and location are never asked for.'],
+    ['Videos in the app', 'The website has no adverts. In the phone app you can choose to watch a short advert for a hint, more time or the next world. Google AdMob shows it. To do that, and to stop fraud, Google receives your internet address (which shows roughly where you are), details of the device and app, and how you handled the advert. Before your first video the iPhone asks whether the app may track you. With a yes, Google also gets the phone’s advertising number and may choose adverts by what you do in other apps. With a no, it doesn’t, and the game is the same. You can change this in the iPhone’s Settings, Privacy, Tracking. Where the law asks for it, Google also asks for your consent, and Menu, Ad choices changes that. More: policies.google.com/technologies/partner-sites'],
+    ['Challenges to friends', 'A challenge link holds the number of a board and a number of keys. It says nothing about you.'],
+    ['What we don’t do', 'No account and no cookies of our own, and we don’t sell data. Your name, contacts and exact location are never asked for.'],
     ['Who runs the server', 'The site and its database run on Cloudflare. Like any host, Cloudflare handles your internet address in order to answer you, and may process it in other countries. The game doesn’t store it.'],
     ['Children', 'The game asks nobody for personal details, at any age.'],
   ],
   contact: 'Questions, or a request about your data: ',
 };
 const he: typeof en = {
-  dir: 'rtl', title: 'פרטיות', other: 'English', back: 'חזרה למשחק', updated: 'עודכן לאחרונה: 25 בדצמבר 2026',
+  dir: 'rtl', title: 'פרטיות', other: 'English', back: 'חזרה למשחק', updated: 'עודכן לאחרונה: 27 בדצמבר 2026',
   parts: [
-    ['במכשיר שלך', 'המשחקים, הכוכבים, הזמנים וההגדרות נשמרים בדפדפן שלך. הם לא נשלחים אלינו. מחיקת נתוני האתר בדפדפן מוחקת אותם.'],
+    ['במכשיר שלך', 'המשחקים, הכוכבים, הזמנים וההגדרות נשמרים בדפדפן שלך, או בטלפון אם משחקים באפליקציה. הם לא נשלחים אלינו. מחיקת נתוני האתר או מחיקת האפליקציה מוחקת אותם.'],
     ['טבלאות משותפות', 'עם הספרה הראשונה באתגר יומי או במשחק Endless, המשחק מבקש מהשרת מספר למשחק, ובסופו הוא שולח את המהלכים כדי שאפשר יהיה לבדוק את התוצאה. נשמרים מספר המפתחות, מספר הטעויות, מועד השליחה וכינוי מומצא, למשל ”שועל מהיר 27“. מה שמבדיל בינך לבין שחקנים אחרים הוא מספר אקראי שנוצר במכשיר שלך. השרת שומר רק צורה מעורבלת (hash) שלו. שחקנים אחרים רואים את הכינוי, המפתחות והטעויות. המהלכים נבדקים ולא נשמרים.'],
     ['לכמה זמן', 'תוצאות של אתגר יומי נמחקות אחרי כ־60 יום, ומספרי משחק אחרי כיומיים. התוצאה הטובה שלך ב־Endless נשארת עד שמוחקים אותה.'],
     ['מחיקת התוצאות', 'במשחק: תפריט, טבלת שיאים, מחיקת התוצאות שלי. זה מוחק מיד את כל מה שהשרת שומר עליך.'],
     ['ספירה', 'אנחנו סופרים כמה פעמים דברים קורים בכל יום אצל כל השחקנים יחד, למשל כמה אתגרים יומיים הסתיימו. בסיכומים אין שחקן, מכשיר או כתובת. דפדפן שמבקש לא לעקוב אחריו לא משתתף בספירה.'],
-    ['מה אנחנו לא עושים', 'אין חשבון, אין עוגיות, אין פרסומות באתר הזה, ואנחנו לא מוכרים או מעבירים נתונים. אנחנו אף פעם לא מבקשים שם, אנשי קשר או מיקום.'],
+    ['סרטונים באפליקציה', 'באתר אין פרסומות. באפליקציה אפשר לבחור לצפות בפרסומת קצרה כדי לקבל רמז, זמן נוסף או את העולם הבא. מי שמציגה אותה היא Google AdMob. כדי להציג אותה וכדי למנוע הונאות, Google מקבלת את כתובת האינטרנט שלך (שמעידה בערך איפה המכשיר), פרטים על המכשיר והאפליקציה, ומה עשית עם הפרסומת. לפני הסרטון הראשון האייפון שואל אם לאפשר לאפליקציה לעקוב אחריך. אם מאשרים, Google מקבלת גם את מספר הפרסום של הטלפון, ויכולה לבחור פרסומות לפי מה שעושים באפליקציות אחרות. אם לא מאשרים, היא לא מקבלת אותו, והמשחק נשאר אותו דבר. אפשר לשנות את זה בהגדרות האייפון, תחת פרטיות ומעקב. במקומות שבהם החוק דורש, Google מבקשת גם הסכמה, ואפשר לשנות אותה בתפריט, תחת הבחירות לגבי פרסומות. עוד מידע: policies.google.com/technologies/partner-sites'],
+    ['אתגר לחבר', 'בקישור של אתגר יש מספר של לוח ומספר מפתחות. אין בו שום פרט עליך.'],
+    ['מה אנחנו לא עושים', 'אין חשבון, אין עוגיות משלנו, ואנחנו לא מוכרים נתונים. אנחנו אף פעם לא מבקשים שם, אנשי קשר או מיקום מדויק.'],
     ['מי מפעיל את השרת', 'האתר ומסד הנתונים שלו פועלים אצל Cloudflare. כמו כל שירות אירוח, Cloudflare משתמשת בכתובת האינטרנט שלך כדי לענות לך, וייתכן שהיא מעבדת אותה במדינות אחרות. המשחק לא שומר אותה.'],
     ['ילדים', 'המשחק לא מבקש פרטים אישיים מאף אחד, בכל גיל.'],
   ],

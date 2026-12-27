@@ -19,6 +19,8 @@ export interface Collection {
   /** The last rank whose lock the player has seen open. */
   seen: number;
   bestCombo: number;
+  /** The day a challenge to a friend last gave XP. */
+  shared?: string;
 }
 export const noCollection = (): Collection => ({ xp: 0, digits: 'classic', board: 'plain', seen: 1, bestCombo: 0 });
 /** Even ranks open digits and odd ones boards. */

@@ -19,6 +19,8 @@ export const tellScheme = (scheme: string) => send({ type: 'bar', style: scheme 
 export const shareNatively = (text: string) => send({ type: 'share', text });
 /** Google's own screen for changing the choice about adverts. Only offered where the law asks for it. */
 export const openAdChoices = () => send({ type: 'adChoices' });
+/** Apple's own question about a rating. The phone decides whether to show it, a few times a year at most. */
+export const askReview = () => send({ type: 'review' });
 let adChoices = false;
 export const hasAdChoices = () => adChoices;
 
