@@ -8,7 +8,7 @@ const seeded = (seed: number): Rnd => boardRnd(seed, []);
 const isFull = (b: Board) => UNITS.every((u) => new Set(u.map((i) => b[i])).size === 9 && u.every((i) => b[i]));
 
 function expectSound(g: Game): void {
-  expect(g.locked).toHaveLength(4);
+  expect(g.locked).toHaveLength(g.mode === 'daily' ? 4 : 3);
   expect(isFull(g.solution)).toBe(true);
   for (const i of CELLS) {
     if (g.locked.includes(boxOf(i))) expect(g.values[i]).toBe(0);
@@ -228,4 +228,11 @@ it('makes keys worth less and less time, but never nothing', () => {
   const all = Array.from({ length: 200 }, (_, k) => keySeconds(k + 1));
   expect(all[0]).toBeLessThanOrEqual(18);
   expect(all.every((s, i) => s >= 3 && (!i || s <= all[i - 1]))).toBe(true);
+});
+
+it('starts Endless with three locks, one in every row and column of boxes', () => {
+  for (let seed = 0; seed < 12; seed++) {
+    const { locked } = startGame(endlessSetup(seeded(seed)));
+    expect([locked.length, new Set(locked.map((b) => b % 3)).size, new Set(locked.map((b) => Math.floor(b / 3))).size]).toEqual([3, 3, 3]);
+  }
 });

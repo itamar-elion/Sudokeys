@@ -525,6 +525,7 @@ const start = (setup: Setup, set: SetId | null = null) => enterGame(startGame(se
 const freshRun = () => runFrom(Math.floor(Math.random() * 2 ** 31));
 function playEndless(): void {
   const run = savedGame('endless');
+  if (!run && !topRuns().length) return panel(t('endlessShort'), t('endlessAbout'), [[t('letsPlay'), () => start(freshRun()), true], out()]);
   if (!run) return start(freshRun());
   if (!run.started) return enterGame(run);
   panel(t('runOpen'), t('collected', { n: run.keys }), [

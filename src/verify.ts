@@ -3,7 +3,7 @@
  * searches for solutions: that keeps it well inside the free plan's 10 ms of processor time.
  */
 import { BOXES, BOX_CELLS, PEERS, boxOf } from './engine';
-import { RULES, keySeconds, type LogEntry } from './game';
+import { LOCKS, RULES, keySeconds, type LogEntry } from './game';
 
 export interface Claim { mode: 'daily' | 'endless'; start: string; log: LogEntry[] }
 export type Verdict = { ok: true; keys: number; mistakes: number; seconds: number } | { ok: false; why: string };
@@ -12,7 +12,8 @@ export type Verdict = { ok: true; keys: number; mistakes: number; seconds: numbe
 const MIN_SECONDS_PER_DIGIT = 0.4;
 /** The clock is drawn five times a second, so a digit can land just after zero. */
 const SLACK = 1.5;
-const LOCKED_AT_START = ['0,2,6,8', '1,3,5,7'];
+/** Endless used to start with four locks too, and builds that do are still in use. */
+const LOCKED_AT_START = { daily: LOCKS[4], endless: [...LOCKS[3], ...LOCKS[4]] };
 export const MAX_LOG = 5000;
 
 const no = (why: string): Verdict => ({ ok: false, why });
@@ -27,7 +28,7 @@ export function verifyRun(claim: Claim): Verdict {
   const filled = (box: number) => BOX_CELLS[box].filter((i) => board[i]).length;
 
   const locked = new Set(BOXES.filter((b) => !filled(b)));
-  if (!LOCKED_AT_START.includes([...locked].join())) return no('start locks');
+  if (!LOCKED_AT_START[mode].some((x) => x.join() === [...locked].join())) return no('start locks');
   if (BOXES.some((b) => filled(b) > 7) || board.some((d, i) => d && !fits(i, d))) return no('start board');
 
   let keys = 0;
