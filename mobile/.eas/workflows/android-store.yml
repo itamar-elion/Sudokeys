@@ -1,0 +1,19 @@
+# Builds the version meant for Google Play (AAB). Only when the owner asks for a release, and only once eas.json has
+# EXPO_PUBLIC_ADMOB_REWARDED_ANDROID: without it the videos are Google's test ones. It uploads nothing: Google wants the
+# first file of an app by hand (docs/PLAY.md).
+name: Android store build
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ workflow.filename }}
+  cancel_in_progress: false
+
+jobs:
+  build:
+    name: Build for Google Play
+    type: build
+    params:
+      platform: android
+      profile: store

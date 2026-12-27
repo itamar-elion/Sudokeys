@@ -23,7 +23,8 @@ What is in it:
   counted attempt: as many keys as possible in 5 minutes. Keys add no time, three mistakes end it, and
   videos can't help. Boxes get harder as in Endless. A year of boards is stored, and then
   they start over.
-- **Endless:** collect as many keys as you can before time runs out. Boxes get harder with
+- **Endless:** collect as many keys as you can before time runs out. Three boxes are locked at a time (four in the daily
+  challenge), and wherever several digits can fit, each of them counts. Boxes get harder with
   every key up to the 18th, and a key adds less time as they do (18 seconds at first). Three
   mistakes end the run, here and in the daily challenge. The ten best runs are kept in the browser.
 - **Shared tables:** today's challenge and the best Endless runs of all players, under made-up nicknames.

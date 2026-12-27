@@ -111,12 +111,17 @@ export const CURRENT_RULES = 2;
 /** Mistakes left before the run ends, or null where they don't end it. */
 export const chancesLeft = (g: Game) => (g.seconds ? Math.max(0, RULES.chances - g.mistakes) : null);
 
-/** A start board with four locked boxes, on which some box can be finished. */
-export function makeStart(perBox: number, rnd: Rnd): string {
+/** Where the locks of a start board can be: four of them, or three with one in every row and column of boxes. */
+export const LOCKS = {
+  4: [[0, 2, 6, 8], [1, 3, 5, 7]],
+  3: [[0, 4, 8], [0, 5, 7], [1, 3, 8], [1, 5, 6], [2, 3, 7], [2, 4, 6]],
+};
+/** A start board with some locked boxes, on which some box can be finished. */
+export function makeStart(perBox: number, rnd: Rnd, locks: 3 | 4 = 4): string {
   for (;;) {
     const solution = solveRetry(Array(81).fill(0), rnd, 50);
     if (!solution) continue;
-    const locked = new Set(rnd() < 0.5 ? [0, 2, 6, 8] : [1, 3, 5, 7]);
+    const locked = new Set(LOCKS[locks][Math.floor(rnd() * LOCKS[locks].length)]);
     const values: Board = Array(81).fill(0);
     BOX_CELLS.forEach((cells, b) => {
       if (!locked.has(b)) for (const i of shuffle(cells, rnd).slice(0, perBox)) values[i] = solution[i];
@@ -145,10 +150,11 @@ export function startGame(setup: Setup): Game {
 
 /** An Endless run that anyone can start again from its number: the same board, and the same boxes for the same moves. */
 export const runFrom = (seed: number): Setup => ({ ...endlessSetup(boardRnd(seed, [3])), seed });
+/** Three locks: more to fill in for a key than with four, and a box still hardly ever comes back as it was. */
 export function endlessSetup(rnd: Rnd = Math.random): Setup {
   return {
     mode: 'endless', level: 0, day: '', seed: Math.floor(rnd() * 2 ** 31), goal: 0, difficulty: null,
-    seconds: RULES.startSeconds, start: makeStart(4, rnd),
+    seconds: RULES.startSeconds, start: makeStart(4, rnd, 3),
   };
 }
 

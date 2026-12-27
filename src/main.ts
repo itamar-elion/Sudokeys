@@ -12,7 +12,7 @@ import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelLocks, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { nickname } from './nickname';
-import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, tellScheme } from './native';
+import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, cancelReminder, onBack, remindAt, tellScheme } from './native';
 import { noStore, type Plan } from './purchases';
 import { shareText } from './share';
 import { OFFERS, PARTS, SETS, buy, daysLeft, digitText, forSale, goal, inSeason, loot, missing, news, owns, partPrice, setPrice, type Loot, type Part, type SetId } from './sets';
@@ -372,7 +372,14 @@ function showWorld(world = 0): void {
       ? t('worldWaiting', { t: t('hoursMinutes', { h: Math.floor(minutes / 60), m: minutes % 60 }) })
       : t('worldLocked', { n: world - 1 });
     body.append(Object.assign(document.createElement('p'), { className: 'locked', textContent: text }));
-    if (state.kind === 'waiting') actions.unshift([t('openNow'), () => void openWorld(world), true]);
+    if (state.kind === 'waiting') {
+      actions.unshift([t('openNow'), () => void openWorld(world), true]);
+      if (inPhoneApp) actions.splice(1, 0, [t('remind'), () => {
+        remindAt(state.until, t('remindTitle', { n: world }), t('remindText'));
+        closePanel();
+        say(t('remindSet'));
+      }]);
+    }
     if (offersPro()) actions.splice(-1, 0, [t('pro'), showPro]);
   }
   panel(t('world', { n: world }), '', actions, body);
@@ -395,6 +402,7 @@ async function openWorld(world: number): Promise<void> {
   }
   const p = progress();
   saveProgress({ ...p, opened: [...p.opened, world] });
+  cancelReminder();
   showWorld(world);
   say(t('worldOpened', { n: world }));
 }
@@ -525,6 +533,7 @@ const start = (setup: Setup, set: SetId | null = null) => enterGame(startGame(se
 const freshRun = () => runFrom(Math.floor(Math.random() * 2 ** 31));
 function playEndless(): void {
   const run = savedGame('endless');
+  if (!run && !topRuns().length) return panel(t('endlessShort'), t('endlessAbout'), [[t('letsPlay'), () => start(freshRun()), true], out()]);
   if (!run) return start(freshRun());
   if (!run.started) return enterGame(run);
   panel(t('runOpen'), t('collected', { n: run.keys }), [
@@ -1085,7 +1094,9 @@ $('pad').onclick = (e) => {
 const toggleNotes = () => { notesOn = !notesOn; draw(); };
 $('notes').onclick = toggleNotes;
 $('hint').onclick = hint;
-const pause = () => panel(t('paused'), '', [[t('resume'), closePanel, true], ...(inApp ? [soundAction(pause)] : []), [t('leave'), leave]]);
+const pause = () => panel(t('paused'), '', [[t('resume'), closePanel, true], ...(game.mode === 'level' && game.started ? [[t('restart'), restart] as Action] : []), ...(inApp ? [soundAction(pause)] : []), [t('leave'), leave]]);
+/** The same level from its first digit. */
+const restart = () => panel(t('restartSure'), lostKeys(game), [[t('stay'), closePanel, true], [t('restart'), () => start(levelSetup(game.level), trial)]]);
 /** What giving up a level costs. */
 function lostKeys(g: Game): string {
   const got = g.locks!.length - g.locked.length;
@@ -1105,6 +1116,25 @@ $('pause').onclick = () => {
   if (game.mode === 'guide') endGuide();
   else pause();
 };
+/** Android's back button. Only from the menu does it leave the app. */
+onBack(() => {
+  if (closing || busy) return true;
+  if (panelOpen()) {
+    const buttons = [...$('panel').querySelectorAll('button')];
+    // A video that is loading has no buttons, and goes on. Over a game that goes on, back is back to the game.
+    if (!buttons.length) return true;
+    const wayOut = buttons.find((b) => [t('back'), t('menu')].includes(b.textContent ?? ''));
+    if (at === 'play' && game.mode === 'guide') buttons[0].click();
+    else if (at === 'play' && !game.over) closePanel();
+    else if (wayOut) wayOut.click();
+    else toLobby();
+    return true;
+  }
+  if (at === 'shop') goTo('lobby');
+  else if (at === 'play') $('pause').click();
+  else return false;
+  return true;
+});
 // Phones let sound start only from a touch.
 addEventListener('pointerdown', () => { if (inApp) wakeSound(worn('lock')); }, { capture: true });
 addEventListener('click', (e) => { if ((e.target as Element).closest('#lobby button,#shop button,.panel button,#tools button,#pause')) sound('press'); });

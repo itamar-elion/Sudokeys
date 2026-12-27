@@ -17,12 +17,24 @@
       "env": {
         "EXPO_PUBLIC_ADMOB_REWARDED_IOS": "ca-app-pub-2361340141412210/3146359191"
       }
+    },
+    "android-test": {
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {
     "production": {
       "ios": {
         "ascAppId": "6852093224"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
       }
     },
     "store": {
