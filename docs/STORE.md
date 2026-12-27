@@ -36,9 +36,9 @@ a security assessment and other filings there.
 
 ## English (U.S.), the main language
 
-- **Name** (30): Sudokeys: Endless Sudoku
-- **Subtitle** (30): Brain puzzle of keys and locks
-- **Keywords** (100): number,logic,daily,classic,offline,relaxing,mind,training,game,grid,levels,skins,seniors,easy,hard
+- **Name** (30): Sudokeys
+- **Subtitle** (30): Sudoku with keys and locks
+- **Keywords** (100): puzzle,brain,endless,logic,number,daily,classic,offline,relaxing,mind,training,game,levels,easy,hard
 - **Promotional text** (170): Finish a box and it becomes a key. Open the locks, solve the sudoku, and see how far you get. 200 levels, a new challenge every day, and endless runs.
 - **Description:**
   Sudokeys is sudoku with a twist: every box you finish is a key, and every key opens a lock.
@@ -65,8 +65,8 @@ a security assessment and other filings there.
 
 ## עברית
 
-- **Name:** Sudokeys: סודוקו עם מפתחות
-- **Subtitle:** פותרים ריבוע, פותחים מנעול
+- **Name:** Sudokeys
+- **Subtitle:** סודוקו עם מפתחות ומנעולים
 - **Keywords:** סודוקו,חשיבה,היגיון,מספרים,חידות,מוח,יומי,מבוגרים,קלאסי,אופליין,שלבים,אתגר,רגוע,sudoku,פאזל
 - **Promotional text:** כל ריבוע שמסיימים הופך למפתח. פותחים מנעולים, פותרים את הסודוקו ורואים כמה רחוק מגיעים. 200 שלבים, אתגר חדש בכל יום ומשחק בלי סוף.
 - **Description:**
