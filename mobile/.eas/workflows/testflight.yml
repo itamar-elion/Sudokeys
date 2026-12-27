@@ -19,7 +19,8 @@ jobs:
       profile: production
   testflight:
     name: Send to TestFlight
-    type: testflight
+    # The `testflight` type needs a paid plan at Expo. This one is free, and only uploads: nothing reaches the App Store.
+    type: submit
     needs: [build]
     params:
       build_id: ${{ needs.build.outputs.build_id }}
