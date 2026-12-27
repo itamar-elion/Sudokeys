@@ -1,11 +1,10 @@
 # The App Store page
 
-What goes into App Store Connect for Sudokeys (app 6852093224). **Nothing is sent for review until the owner says so,
-and not before the real contact address is in.** Every release after the first starts from here too.
+What goes into App Store Connect for Sudokeys (app 6852093224). **Nothing is sent for review until the owner says so.** Every release after the first starts from here too.
 
 ## The contact address: every place that holds it
 
-It is `contact@example.com` for now, and nobody reads that. When the real one comes, change all of these:
+It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 
 1. `wrangler.toml`, `CONTACT_EMAIL`: the privacy page shows it, and the page is also the support page.
 2. App Store Connect, App Review Information, on the version's page: the e-mail Apple writes to about the review.
@@ -14,7 +13,8 @@ It is `contact@example.com` for now, and nobody reads that. When the real one co
 
 ## Before sending it for review
 
-- [ ] The real contact address, in the places above
+- [x] The real contact address on the privacy page
+- [ ] The reviewer's contact at App Store Connect: name, phone and that address
 - [ ] The version in `mobile/app.json` set to 1.0.0, to match the version at App Store Connect
 - [ ] `store.yml` run at Expo (real adverts), and that build picked on the version's page. `testflight.yml` builds have
       Google's test videos, and Apple turns those down
