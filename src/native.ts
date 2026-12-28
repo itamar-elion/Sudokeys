@@ -1,10 +1,11 @@
 /** The line to the phone app, which shows the game in a web view (mobile/App.tsx). On the site none of it does anything. */
 import type { Ads } from './ads';
+import type { Outcome, Store } from './purchases';
 
 interface Host {
   ReactNativeWebView?: { postMessage(text: string): void };
   /** Called by the app. */
-  fromApp?: (message: { type: 'ad'; id: number; earned: boolean } | { type: 'adChoices'; offer: boolean } | { type: 'back' }) => void;
+  fromApp?: (message: { type: 'ad'; id: number; earned: boolean } | { type: 'adChoices'; offer: boolean } | { type: 'back' } | { type: 'store'; prices?: Record<string, string>; owned?: string[] } | { type: 'paid'; id: number; outcome: Outcome }) => void;
 }
 const host = (typeof window === 'undefined' ? {} : window) as Host;
 
@@ -35,6 +36,27 @@ let goBack = () => false;
 let adChoices = false;
 export const hasAdChoices = () => adChoices;
 
+let prices: Record<string, string> = {};
+let storeSays: (owned?: string[]) => void = () => {};
+let lastPayment = 0;
+const paying = new Map<number, (outcome: Outcome) => void>();
+const pay = (message: object) =>
+  new Promise<Outcome>((resolve) => {
+    const id = ++lastPayment;
+    paying.set(id, resolve);
+    send({ ...message, id });
+  });
+/** Apple's or Google's store. An app that was built without purchases never answers, so there are no prices. */
+export const phoneStore: Store = {
+  open: (products, heard) => {
+    storeSays = heard;
+    send({ type: 'store', products });
+  },
+  price: (product) => prices[product],
+  buy: (product) => pay({ type: 'buy', product }),
+  restore: () => pay({ type: 'restore' }),
+};
+
 let lastAd = 0;
 const waiting = new Map<number, (earned: boolean) => void>();
 host.fromApp = (m) => {
@@ -42,7 +64,13 @@ host.fromApp = (m) => {
   else if (m.type === 'back') {
     if (!goBack()) send({ type: 'exit' });
   }
-  else {
+  else if (m.type === 'store') {
+    prices = m.prices ?? prices;
+    storeSays(m.owned);
+  } else if (m.type === 'paid') {
+    paying.get(m.id)?.(m.outcome);
+    paying.delete(m.id);
+  } else {
     waiting.get(m.id)?.(m.earned);
     waiting.delete(m.id);
   }

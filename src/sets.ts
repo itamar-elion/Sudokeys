@@ -14,7 +14,7 @@ interface Offer {
   price: number;
   /** The rank that puts it in the shop. */
   rank: number;
-  /** Only sold in these months (1 is January). Whoever bought it keeps it. */
+  /** Only sold in these months (1 is January), which makes it a special set. Whoever bought it keeps it. */
   months?: number[];
 }
 export const OFFERS: Record<SetId, Offer> = {
@@ -31,6 +31,8 @@ export const OFFERS: Record<SetId, Offer> = {
   retro: { price: 100, rank: 6 },
   magic: { price: 120, rank: 7 },
 };
+/** A special set belongs to a season or an event. It is only sold then, and its price in money is higher. */
+export const isSpecial = (set: SetId) => !!OFFERS[set].months;
 /** Part by part comes to a quarter more than the whole set. */
 const SHARE: Record<Part, number> = { board: 0.45, digits: 0.3, lock: 0.5 };
 export const partPrice = (set: SetId, part: Part) => Math.round((OFFERS[set].price * SHARE[part]) / 5) * 5;
@@ -41,6 +43,11 @@ export interface Collection {
   /** Keys in the pocket, to spend. */
   coins: number;
   own: Record<Part, SetId[]>;
+  /** Sets that were paid for with money, and whether Pro lends all the others. Never saved: the store says it (purchases.ts). */
+  paid?: SetId[];
+  lent?: boolean;
+  /** When Pro last added its weekly keys, in milliseconds. */
+  proAt?: number;
   on: Record<Part, SetId>;
   /** The last rank whose news in the shop the player has seen. */
   seen: number;
@@ -63,7 +70,9 @@ export function upgradeCollection(saved: Partial<Collection>, levelsWon: number)
   return { ...fresh, xp, bestCombo, coins: WELCOME + levelsWon * 12, ...(shared ? { shared } : {}) };
 }
 
-export const owns = (c: Collection, set: SetId, part: Part) => c.own[part].includes(set);
+/** For good, with keys or money. */
+export const owns = (c: Collection, set: SetId, part: Part) => c.own[part].includes(set) || !!c.paid?.includes(set);
+export const canWear = (c: Collection, set: SetId, part: Part) => !!c.lent || owns(c, set, part);
 export const missing = (c: Collection, set: SetId) => PARTS.filter((p) => !owns(c, set, p));
 /** The rest of a set never costs more than the whole of it. */
 export const setPrice = (c: Collection, set: SetId) => Math.min(OFFERS[set].price, missing(c, set).reduce((sum, p) => sum + partPrice(set, p), 0));
@@ -92,7 +101,7 @@ export function buy(c: Collection, set: SetId, what: Part | 'all', now: Date): C
 export const goal = (c: Collection, now: Date): SetId | undefined =>
   SETS.filter((s) => missing(c, s).length && forSale(c, s, now)).sort((a, b) => setPrice(c, a) - setPrice(c, b))[0];
 /** Sets that a new rank has put in the shop since the player last looked. */
-export const news = (c: Collection) => SETS.filter((s) => OFFERS[s].rank > c.seen && OFFERS[s].rank <= rankOf(c.xp).rank);
+export const news = (c: Collection) => SETS.filter((s) => OFFERS[s].rank > c.seen && OFFERS[s].rank <= rankOf(c.xp).rank && missing(c, s).length);
 
 export interface Loot { keys: number; chest: number; care: number; total: number }
 /**

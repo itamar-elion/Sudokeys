@@ -38,6 +38,7 @@
     },
     "plugins": [
       "expo-sqlite",
+      "expo-iap",
       [
         "expo-splash-screen",
         {

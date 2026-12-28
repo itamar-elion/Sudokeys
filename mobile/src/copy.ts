@@ -8,8 +8,11 @@ export type Saved = Record<string, string>;
 interface Copy { at: number; saved: Saved }
 
 export const PREFIX = 'sudokeys-';
-/** These stay on the phone: the key to the player's scores on the server, and the games that hang on it. */
-const PRIVATE = new Set(['player', 'pending', 'game', 'game-daily'].map((k) => PREFIX + k));
+/**
+ * These stay on the phone: the key to the player's scores on the server, and the games that hang on it. What was paid for
+ * stays too, because the store itself brings it to a new phone.
+ */
+const PRIVATE = new Set(['player', 'pending', 'game', 'game-daily', 'paid'].map((k) => PREFIX + k));
 export const isPrivate = (key: string) => PRIVATE.has(key);
 export const shared = (saved: Saved): Saved =>
   Object.fromEntries(Object.entries(saved).filter(([k]) => k.startsWith(PREFIX) && !isPrivate(k)));

@@ -33,7 +33,7 @@ build 5 (1.0.0) went in, and the new pictures took the place of the old ones.
 ## Where it is sold
 
 Everywhere but the European Union, for now: there Apple shows a trader's address and phone number on the page, and the
-owner is waiting until the apps earn enough to pay for a PO box. Free, with no purchases (Pro is hidden until it exists). Mainland China is off as well: Apple asks for
+owner is waiting until the apps earn enough to pay for a PO box. Free, with no purchases (they are built but off: `docs/PURCHASES.md`). Mainland China is off as well: Apple asks for
 a security assessment and other filings there.
 
 ## English (U.S.), the main language

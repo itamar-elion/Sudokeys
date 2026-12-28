@@ -19,9 +19,9 @@ export const noProgress = (): Progress => ({ stars: {}, times: {}, finishedAt: {
 
 export type WorldState = { kind: 'open' } | { kind: 'waiting'; until: number } | { kind: 'locked' };
 
-export function worldState(world: number, p: Progress, now: number, pro: boolean): WorldState {
-  if (world === 1 || pro) return { kind: 'open' };
-  // Someone whose Pro has ended keeps the worlds they have already played in.
+export function worldState(world: number, p: Progress, now: number): WorldState {
+  if (world === 1) return { kind: 'open' };
+  // A world that was played in never closes again.
   for (let n = firstLevel(world); n < firstLevel(world) + WORLD_SIZE; n++) if (p.stars[n]) return { kind: 'open' };
   const finished = p.finishedAt[world - 1];
   if (finished === undefined) return { kind: 'locked' };
@@ -31,13 +31,13 @@ export function worldState(world: number, p: Progress, now: number, pro: boolean
   return now >= until ? { kind: 'open' } : { kind: 'waiting', until };
 }
 
-export const levelOpen = (level: number, p: Progress, now: number, pro: boolean) =>
-  worldState(worldOf(level), p, now, pro).kind === 'open' &&
+export const levelOpen = (level: number, p: Progress, now: number) =>
+  worldState(worldOf(level), p, now).kind === 'open' &&
   (level === firstLevel(worldOf(level)) || !!p.stars[level] || !!p.stars[level - 1]);
 
 /** The first open level that has not been won, or null while the player waits (or has won them all). */
-export function nextLevel(p: Progress, now: number, pro: boolean): number | null {
-  for (let n = 1; n <= WORLDS * WORLD_SIZE; n++) if (!p.stars[n] && levelOpen(n, p, now, pro)) return n;
+export function nextLevel(p: Progress, now: number): number | null {
+  for (let n = 1; n <= WORLDS * WORLD_SIZE; n++) if (!p.stars[n] && levelOpen(n, p, now)) return n;
   return null;
 }
 
