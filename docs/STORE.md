@@ -26,11 +26,11 @@ It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 ## What is already filled in at App Store Connect (27 December 2026)
 
 Everything below, as a draft: both languages with their pictures, name, category, age rating, free price, 147 countries,
-the privacy answers (published on 28 December) and the notes for the reviewer. The version is set to be released by hand,
-so an approval does not put it on sale. On 28 December the reviewer's contact, the new texts and
+the privacy answers (published on 28 December) and the notes for the reviewer. On 28 December the reviewer's contact, the new texts and
 build 5 (1.0.0) went in, and the new pictures took the place of the old ones. That evening build 6 (1.0.0), with the
 clearer count of keys at the end of a game, took the place of build 5.
-The version went to Apple for review on 29 December. Once it is approved, it still has to be released by hand.
+The version went to Apple for review on 29 December. It is set to
+reach the store by itself as soon as Apple approves it.
 
 ## Where it is sold
 
