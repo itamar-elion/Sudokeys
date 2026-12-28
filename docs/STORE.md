@@ -18,16 +18,17 @@ It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 - [x] The version in `mobile/app.json` set to 1.0.0, to match the version at App Store Connect
 - [x] `store.yml` run at Expo (real adverts), and that build picked on the version's page. `testflight.yml` builds have
       Google's test videos, and Apple turns those down
-- [ ] AdMob: a consent message (Privacy & messaging) for Sudokeys, and the app linked to its store page once it is live
+- [x] AdMob: a consent message (Privacy & messaging) for Sudokeys on iOS, for the EEA, Britain and Switzerland
+- [ ] AdMob: the app linked to its store page, once it is live
 - [ ] One look at the build on an iPhone and on an iPad: a video, the tracking question, sharing, sound
 - [ ] The owner's yes
 
 ## What is already filled in at App Store Connect (27 December 2026)
 
 Everything below, as a draft: both languages with their pictures, name, category, age rating, free price, 147 countries,
-the privacy answers (saved, **not published**) and the notes for the reviewer. The version is set to be released by hand,
+the privacy answers (published on 28 December) and the notes for the reviewer. The version is set to be released by hand,
 so an approval does not put it on sale. On 28 December the reviewer's contact, the new texts and
-build 5 (1.0.0) went in, and the old pictures came off. Missing: the new pictures, which are dragged in by hand.
+build 5 (1.0.0) went in, and the new pictures took the place of the old ones.
 
 ## Where it is sold
 
@@ -120,7 +121,8 @@ From Google's list for its advert library, plus our own tables:
 | Device ID | adverts | third-party advertising, analytics | yes | yes |
 | Product interaction | adverts | third-party advertising, analytics | yes | yes |
 | Advertising data | adverts | third-party advertising, analytics | yes | yes |
-| Crash data, performance data | adverts | third-party advertising, analytics | no | no |
+| Performance data | adverts | third-party advertising, analytics | yes | yes |
+| Crash data | adverts | third-party advertising, analytics | no | no |
 | User ID (a random number, kept scrambled) | our tables | app functionality | yes | no |
 | Gameplay content (keys and mistakes) | our tables | app functionality | yes | no |
 
