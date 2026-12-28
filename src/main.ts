@@ -460,8 +460,8 @@ function makeTable(head: string[], rows: { cells: Cells; me?: boolean }[]): HTML
   return table;
 }
 
-/** The shared table. It fills in when the server answers, and says so when it doesn't. */
-function sharedTable(answer: Promise<Table | null>): HTMLElement {
+/** The shared table. It fills in when the server answers, and says so when it doesn't. `about` goes under the rows. */
+function sharedTable(answer: Promise<Table | null>, about = ''): HTMLElement {
   const box = document.createElement('div');
   const note = (text: string) => Object.assign(document.createElement('p'), { textContent: text });
   box.append(note(t('loading')));
@@ -473,6 +473,7 @@ function sharedTable(answer: Promise<Table | null>): HTMLElement {
       table.top.map((x, i) => ({ cells: [i + 1, x.me ? `${nickname(x.name)} (${t('you')})` : nickname(x.name), x.keys, x.mistakes], me: x.me })),
     ));
     const { mine } = table;
+    if (about) box.append(Object.assign(note(about), { className: 'quiet' }));
     if (mine) box.prepend(note(t(mine.place ? 'yourPlace' : 'yourPlaceFar', { n: mine.place ?? 0, name: nickname(mine.name) })));
   });
   return box;
@@ -621,12 +622,14 @@ function endRun(mistake = ''): void {
   drawStats();
   const collected = t('collected', { n: keys });
   count(mode === 'daily' ? 'daily_end' : 'endless_end');
-  // When there is nothing to hand in, the table still shows how the others did.
-  const table = sharedTable(endRunOnline(game).then((x) => x ?? getTable(mode === 'daily' ? 'daily' : 'endless', day)));
   const best = bestKeys();
   const { duel } = game;
   if (isBest && keys >= 5) maybeAskReview();
   const xp = award(game);
+  // With a bonus, the total is more than what was collected, and the table counts only that.
+  const bonus = !!xp?.loot.chest;
+  // When there is nothing to hand in, the table still shows how the others did.
+  const table = sharedTable(endRunOnline(game).then((x) => x ?? getTable(mode === 'daily' ? 'daily' : 'endless', day)), bonus ? t('tableCounts') : '');
   const body = document.createElement('div');
   if (xp) body.append(lootBlock(xp, isBest || mode !== 'endless' || best - keys > 3 || !keys ? '' : t(best - keys ? 'nearRecord' : 'nearRecord1', { n: best - keys + 1 })));
   body.append(table);
@@ -634,7 +637,7 @@ function endRun(mistake = ''): void {
     saveDaily(day, game);
     const actions: Action[] = [[t('endless'), playEndless], out()];
     if (keys) actions.unshift(shareAction(t('shareDaily', { day: dayText(day), n: keys }), true));
-    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${collected}. ${t('dailyNext')}`, actions, body);
+    return panel(t(mistake ? 'outOfChances' : 'dailyOver'), `${mistake ? `${mistake}. ` : ''}${bonus ? '' : `${collected}. `}${t('dailyNext')}`, actions, body);
   }
   closeRun(game);
   const why = t(mistake ? 'outOfChances' : game.secondsLeft > 0 ? 'runOver' : 'timeUp');
@@ -668,6 +671,7 @@ function lootBlock(a: Award, near: string): HTMLElement {
   const p = (className: string, text: string) => box.appendChild(Object.assign(document.createElement('p'), { className, textContent: text }));
   if (chest) box.insertAdjacentHTML('beforeend', CHEST);
   if (near || a.comboBest) p('good', near || t('comboRecord', { n: a.combo }));
+  if (chest) p('', t('lootTotal'));
   if (total) {
     const sum = box.appendChild(make('div', 'sum', `<span dir="ltr">+${still() ? total : 0}</span>${COIN}`));
     // The number counts up while the chest rattles.
@@ -675,10 +679,10 @@ function lootBlock(a: Award, near: string): HTMLElement {
   }
   if (chest) {
     const list = box.appendChild(document.createElement('ul'));
-    const row = (text: string, n: number) => { const li = list.appendChild(document.createElement('li')); li.append(Object.assign(document.createElement('span'), { textContent: text }), Object.assign(document.createElement('b'), { textContent: String(n) })); };
-    row(t(game.locks ? 'lootKeys' : 'lootRun'), keys);
-    row(t('lootChest'), chest);
-    if (care) row(t(care === 4 ? 'lootCare' : 'lootCare1'), care);
+    const row = (text: string, n: string) => { const li = list.appendChild(document.createElement('li')); li.append(Object.assign(document.createElement('span'), { textContent: text }), Object.assign(document.createElement('b'), { textContent: n, dir: 'ltr' })); };
+    row(t(game.locks ? 'lootKeys' : 'lootRun'), String(keys));
+    row(t('lootChest'), `+${chest}`);
+    if (care) row(t(care === 4 ? 'lootCare' : 'lootCare1'), `+${care}`);
   }
   const meter = (text: string, from: number, to: number, className = '') => {
     const m = box.appendChild(make('div', 'meter', `<span></span><div class="progress"><i class="${className}" style="width:${from * 100}%"></i></div>`));
