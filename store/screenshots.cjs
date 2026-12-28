@@ -15,7 +15,7 @@ const day = 86_400_000;
 const SHOTS = [
   { id: 'key', en: 'Finish a box, get a key', he: 'מסיימים ריבוע, מקבלים מפתח', back: '#0b6f73', ink: '#fff', level: 32, solve: 1, wait: 420 },
   { id: 'locks', en: 'Open the locks, solve the sudoku', he: 'פותחים מנעולים, פותרים את הסודוקו', back: '#ffcf4d', ink: '#1c2529', level: 124, solve: 0, cells: 4 },
-  { id: 'endless', en: 'Endless sudoku: how far can you get?', he: 'סודוקו בלי סוף: כמה רחוק תגיעו?', back: '#b3124f', ink: '#fff', endless: true, solve: 6, cells: 1 },
+  { id: 'endless', en: 'Endless sudoku: how far can you get?', he: 'סודוקו בלי סוף: כמה רחוק תגיעו?', back: '#b3124f', ink: '#fff', endless: true, solve: 6, wait: 2600, cells: 1 },
   { id: 'sets', en: 'Win keys, unlock new worlds', he: 'מרוויחים מפתחות, פותחים עולמות', back: '#6b431f', ink: '#fff', level: 58, solve: 1, wait: 1500, cells: 2, set: 'pirates' },
   { id: 'levels', en: '200 levels, at your own pace', he: '200 שלבים, בקצב שלך', back: '#a5281b', ink: '#fff', level: 93, set: 'rome' },
   { id: 'night', en: 'A new challenge every day', he: 'אתגר חדש בכל יום', back: '#5a4bc4', ink: '#fff', daily: true, solve: 3, wait: 1500, cells: 1, set: 'space' },
