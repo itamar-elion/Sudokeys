@@ -21,7 +21,7 @@ It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 - [x] AdMob: a consent message (Privacy & messaging) for Sudokeys on iOS, for the EEA, Britain and Switzerland
 - [ ] AdMob: the app linked to its store page, once it is live
 - [ ] One look at the build on an iPhone and on an iPad: a video, the tracking question, sharing, sound
-- [ ] The owner's yes
+- [x] The owner's yes. Sent for review on 29 December 2026 (1.0.0, build 6)
 
 ## What is already filled in at App Store Connect (27 December 2026)
 
@@ -30,6 +30,7 @@ the privacy answers (published on 28 December) and the notes for the reviewer. T
 so an approval does not put it on sale. On 28 December the reviewer's contact, the new texts and
 build 5 (1.0.0) went in, and the new pictures took the place of the old ones. That evening build 6 (1.0.0), with the
 clearer count of keys at the end of a game, took the place of build 5.
+The version went to Apple for review on 29 December. Once it is approved, it still has to be released by hand.
 
 ## Where it is sold
 
