@@ -11,6 +11,8 @@ export const RULES = {
   /** Mistakes that end a run against the clock. In a level they only cost stars. */
   chances: 3,
   adHints: 2,
+  /** How many times in a game someone without ads gets those hints at once. */
+  freeRefills: 3,
   /** Endless starts with this much, and keys add to it. */
   startSeconds: 180,
   /** The daily challenge's whole time, the same for everyone. */
@@ -74,6 +76,8 @@ export interface Game extends Setup {
   /** The clock waits for the first digit. */
   started: boolean;
   extraTimeUsed: boolean;
+  /** Hints that came without a video, for a player who paid for no ads. */
+  freeRefills?: number;
   over: boolean;
   log: LogEntry[];
   /** How many keys a friend got from the same start, in a challenge. */
@@ -190,6 +194,16 @@ export function toggleNote(g: Game, cell: number, digit: number): boolean {
 const at = (g: Game) => Math.round(Math.max(0, g.elapsed) * 10) / 10;
 export function logVideo(g: Game, reward: 'hints' | 'time'): void {
   if (g.seconds) g.log.push(['v', at(g), reward]);
+}
+
+/** More hints with no video. False once a game has had its share: without an end to them, hints could win every table and level. */
+export function freeHints(g: Game): boolean {
+  const used = g.freeRefills ?? 0;
+  if (used >= RULES.freeRefills) return false;
+  g.freeRefills = used + 1;
+  g.hints += RULES.adHints;
+  logVideo(g, 'hints');
+  return true;
 }
 
 /** Could another digit go in this cell too? Against the clock, boxes that are still locked change to fit. */

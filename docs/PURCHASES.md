@@ -20,7 +20,9 @@ in `devStore` (`src/purchases.ts`) are for looking at the shop on a computer.
 
 - A set can always be bought with keys as before. Money opens it at once, at any rank. A set is special when it has `months` in
   `src/sets.ts`. It is sold only in its season, for keys or money, and whoever bought it keeps it.
-- No ads: hints, extra time and the next world come without a video, and there would be no adverts between levels either
+- No ads: hints, extra time and the next world come without a video. The free hints end after three refills (six hints) in a
+  game, because without an end they could solve whole levels for keys and top the shared Endless table. After that a video
+  is there for whoever wants more, as for everyone. Extra time stays once a game. There would be no adverts between levels either
   (there are none today).
 - Pro: no ads, every set (also out of season and above the player's rank), and 30 keys a week, which come by themselves. A
   level gives about 15 keys and a set costs 60 to 120.

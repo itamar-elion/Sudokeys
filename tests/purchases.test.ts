@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RULES, freeHints, runFrom, startGame } from '../src/game';
 import { NO_ADS, PRODUCTS, PRO_KEYS, PRO_MONTH, PRO_YEAR, hasNoAds, isPro, noStore, offered, setProduct, weeklyKeys, withPaid } from '../src/purchases';
 import { SETS, buy, canWear, goal, isSpecial, news, noCollection, owns } from '../src/sets';
 
@@ -84,5 +85,20 @@ describe('what is offered for money', () => {
   });
   it('has nothing for sale until a store answers', () => {
     expect(PRODUCTS.map((p) => noStore.price(p)).filter(Boolean)).toEqual([]);
+  });
+});
+
+describe('hints without a video', () => {
+  it('come three times in a game, so that they can’t play it for the player', () => {
+    const g = startGame(runFrom(5));
+    expect([1, 2, 3, 4].map(() => freeHints(g))).toEqual([true, true, true, false]);
+    expect(g.hints).toBe(RULES.hints + 3 * RULES.adHints);
+  });
+  it('are counted per game, also after the game is saved', () => {
+    const g = startGame(runFrom(5));
+    freeHints(g);
+    const saved = JSON.parse(JSON.stringify(g)) as typeof g;
+    expect([freeHints(saved), freeHints(saved), freeHints(saved)]).toEqual([true, true, false]);
+    expect(freeHints(startGame(runFrom(6)))).toBe(true);
   });
 });

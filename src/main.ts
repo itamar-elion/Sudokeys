@@ -7,7 +7,7 @@ import { beginRun, count, deleteScores, endRunOnline, getTable, sendCounts, send
 import { duelQuery, readDuel, type Duel } from './duel';
 import { pickEdition } from './edition';
 import { BOXES, BOX_CELLS, CELLS, PEERS, boxOf } from './engine';
-import { RULES, chancesLeft, runFrom, guideGame, keySeconds, logVideo, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
+import { RULES, chancesLeft, freeHints, runFrom, guideGame, keySeconds, logVideo, place, starsFor, startGame, toggleNote, useHint, type Game, type PlaceResult, type Setup } from './game';
 import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelLocks, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
@@ -459,6 +459,7 @@ async function restore(): Promise<void> {
   if (outcome !== 'cancelled') say(t(outcome === 'bought' ? 'restored' : outcome === 'nothing' ? 'restoreNone' : 'restoreFailed'));
 }
 
+const noAdsAbout = () => t('noAdsAbout', { n: RULES.freeRefills * RULES.adHints });
 const thank = (name: string) => () => {
   closePanel();
   drawShop();
@@ -468,7 +469,7 @@ const thank = (name: string) => () => {
 };
 function showNoAds(): void {
   const price = moneyFor(NO_ADS);
-  if (price) panel(t('noAds'), t('noAdsAbout'), [[t('buyFor', { p: price }), () => void payFor(NO_ADS, thank(t('noAds'))), true], [t('back'), closePanel]], make('p', 'quiet', t('payOnce')));
+  if (price) panel(t('noAds'), noAdsAbout(), [[t('buyFor', { p: price }), () => void payFor(NO_ADS, thank(t('noAds'))), true], [t('back'), closePanel]], make('p', 'quiet', t('payOnce')));
 }
 const ANDROID = /Android/.test(navigator.userAgent);
 const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
@@ -477,7 +478,7 @@ const privacyLink = () => link(t('privacy'), `${import.meta.env.VITE_API ?? ''}/
 function showPro(): void {
   const pro = isPro(owned());
   const body = make('div', '', `<ul class="holds">${[
-    [t('noAds'), t('noAdsAbout')], [t('proSets'), t('proSetsAbout')], [t('proKeys', { n: PRO_KEYS }), t('proKeysAbout')],
+    [t('noAds'), noAdsAbout()], [t('proSets'), t('proSetsAbout')], [t('proKeys', { n: PRO_KEYS }), t('proKeysAbout')],
   ].map(([what, more]) => `<li><b>${what}</b><small>${more}</small></li>`).join('')}</ul><p>${t('proEnds')}</p>`);
   const plans: Action[] = [];
   for (const [product, text] of [[PRO_YEAR, 'proYear'], [PRO_MONTH, 'proMonth']] as const) {
@@ -859,7 +860,7 @@ function drawShop(): void {
       const b = deals.appendChild(make('button', `deal${best}`, `<b>${name}</b><span>${about}</span><span class="price money">${price}</span>`));
       b.onclick = open;
     };
-    deal(t('noAds'), t('noAdsAbout'), moneyFor(NO_ADS), showNoAds);
+    deal(t('noAds'), noAdsAbout(), moneyFor(NO_ADS), showNoAds);
     const month = moneyFor(PRO_MONTH);
     deal('Sudokeys Pro', t('proShort', { n: PRO_KEYS }), month && t('proMonth', { p: month }), showPro, ' best');
     if (deals.childElementCount) goods.append(deals);
@@ -1153,8 +1154,8 @@ function hint(): void {
 
 // ---------- rewarded video ----------
 /** Plays a video in the panel. Whoever paid for no ads gets the reward without one. */
-async function earnReward(): Promise<boolean> {
-  if (noAds()) return true;
+async function earnReward(free = noAds()): Promise<boolean> {
+  if (free) return true;
   count('video_offer');
   const bar = Object.assign(document.createElement('div'), { className: 'progress' });
   const fill = bar.appendChild(document.createElement('i'));
@@ -1175,8 +1176,13 @@ async function earnReward(): Promise<boolean> {
 /** App only. Hints in any game but the daily challenge, and one extra minute in an endless run. */
 function offer(reward: 'hints' | 'time'): void {
   const time = reward === 'time';
+  if (!time && noAds() && freeHints(game)) {
+    saveGame(game);
+    drawStats();
+    return say(t('gotHints', { n: RULES.adHints }));
+  }
   const decline = time ? () => endRun() : closePanel;
-  const take = () => void earnReward().then((earned) => {
+  const take = () => void earnReward(time && noAds()).then((earned) => {
     if (!earned) {
       decline();
       return say(t('adFailed'));
@@ -1191,7 +1197,8 @@ function offer(reward: 'hints' | 'time'): void {
     drawStats();
     say(time ? t('gotTime', { n: RULES.adSeconds }) : t('gotHints', { n: RULES.adHints }));
   });
-  if (noAds()) return take();
+  // Whoever paid for no ads and had the free hints may still choose a video for more, like everyone else.
+  if (time && noAds()) return take();
   panel(t(time ? 'timeUp' : 'noHintsLeft'), t(time ? 'offerTime' : 'offerHints', { n: time ? RULES.adSeconds : RULES.adHints }), [
     [t('watch'), take, true], [t(time ? 'endGame' : 'notNow'), decline],
   ]);
