@@ -28,7 +28,8 @@ It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 Everything below, as a draft: both languages with their pictures, name, category, age rating, free price, 147 countries,
 the privacy answers (published on 28 December) and the notes for the reviewer. The version is set to be released by hand,
 so an approval does not put it on sale. On 28 December the reviewer's contact, the new texts and
-build 5 (1.0.0) went in, and the new pictures took the place of the old ones.
+build 5 (1.0.0) went in, and the new pictures took the place of the old ones. That evening build 6 (1.0.0), with the
+clearer count of keys at the end of a game, took the place of build 5.
 
 ## Where it is sold
 
