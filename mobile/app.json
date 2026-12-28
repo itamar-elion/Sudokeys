@@ -3,7 +3,7 @@
     "name": "Sudokeys",
     "slug": "sudokeys",
     "owner": "itamar-eilon",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "scheme": "sudokeys",
     "orientation": "default",
     "userInterfaceStyle": "automatic",

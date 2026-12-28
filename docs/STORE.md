@@ -14,9 +14,9 @@ It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 ## Before sending it for review
 
 - [x] The real contact address on the privacy page
-- [ ] The reviewer's contact at App Store Connect: name, phone and that address
-- [ ] The version in `mobile/app.json` set to 1.0.0, to match the version at App Store Connect
-- [ ] `store.yml` run at Expo (real adverts), and that build picked on the version's page. `testflight.yml` builds have
+- [x] The reviewer's contact at App Store Connect: name, phone and that address
+- [x] The version in `mobile/app.json` set to 1.0.0, to match the version at App Store Connect
+- [x] `store.yml` run at Expo (real adverts), and that build picked on the version's page. `testflight.yml` builds have
       Google's test videos, and Apple turns those down
 - [ ] AdMob: a consent message (Privacy & messaging) for Sudokeys, and the app linked to its store page once it is live
 - [ ] One look at the build on an iPhone and on an iPad: a video, the tracking question, sharing, sound
@@ -26,7 +26,8 @@ It is `sudokeys.en@gmail.com`. If it ever changes, change all of these:
 
 Everything below, as a draft: both languages with their pictures, name, category, age rating, free price, 147 countries,
 the privacy answers (saved, **not published**) and the notes for the reviewer. The version is set to be released by hand,
-so an approval does not put it on sale. Missing: the reviewer's contact (name, phone, e-mail) and a build.
+so an approval does not put it on sale. On 28 December the reviewer's contact, the new texts and
+build 5 (1.0.0) went in, and the old pictures came off. Missing: the new pictures, which are dragged in by hand.
 
 ## Where it is sold
 
