@@ -5,10 +5,14 @@ const player = (levels: number, xp = 0): Saved => ({
   'sudokeys-progress': JSON.stringify({ stars: Object.fromEntries(Array.from({ length: levels }, (_, i) => [i + 1, 3])) }),
   'sudokeys-collection': JSON.stringify({ xp }),
   'sudokeys-player': '"secret"', 'sudokeys-pending': '[]', 'sudokeys-game': '{"run":"r"}', 'sudokeys-game-daily': '{}',
+  'sudokeys-paid': '["sudokeys.remove_ads"]',
 });
 const cloud = (...saved: Saved[]) => Object.fromEntries(saved.map((s, i) => [copyKey(`d${i}`), makeCopy(s, i)!]));
 
 describe('the copy in the cloud', () => {
+  it('holds no purchases, which the store itself brings to a new phone', () => {
+    expect(makeCopy(player(3), 1)).not.toContain('remove_ads');
+  });
   it('holds nothing that opens the player’s scores on the server', () => {
     const text = makeCopy(player(3), 1)!;
     expect(text).not.toContain('secret');

@@ -6,7 +6,7 @@ another one opens with new digits. That can go on for ever, on any board.
 
 There are two editions of the one game:
 
-- **The site** has the daily challenge, which it opens with, and Endless. No levels, videos or Pro.
+- **The site** has the daily challenge, which it opens with, and Endless. No levels, videos or shop.
 - **The app** has everything below. `VITE_EDITION=app npm run build` builds it. Until there is an app,
   the site opens it at `/?edition=app`, which nothing links to.
 
@@ -32,8 +32,8 @@ What is in it:
 - **First visit:** one marked box to finish on a practice board, which can be skipped.
 - **Hints:** three per game. After that, a rewarded video gives two more. When the endless clock runs
   out, a video gives one extra minute, once per game.
-- **Pro:** hidden until it can be bought (monthly, yearly, a free first week). The menu shows it once
-  `store.available` in `src/purchases.ts` is true.
+- **Purchases for money (app only):** no ads, single sets, and Sudokeys Pro by the month or year. Built but off, and the
+  game says nothing about money until it is switched on: `docs/PURCHASES.md`.
 - **Combo and XP (app only):** the first key gives 10 XP, and each one that follows closely gives 10 more
   than the last, up to 50. A mistake, or 10 to 20 seconds without a key, takes the combo down a step. Few mistakes add
   to the total. XP never touches the shared tables.
@@ -101,15 +101,13 @@ data cleared counts as a new player.
 | `src/xp.ts` | Combos and ranks |
 | `src/sets.ts`, `src/sets.css`, `src/art.ts` | The sets: prices and what is owned, colours and digits, drawings |
 | `src/sound.ts`, `src/sounds/` | Sounds |
-| `src/purchases.ts` | Pro |
+| `src/purchases.ts` | What is sold for money, and what it gives |
 | `src/i18n.ts` | Texts |
 
 ## Not built yet
 
 - **Real videos.** `src/ads.ts` has a 5-second stand-in with no advert, and an empty `afterLevel`. When
   it is filled, `mayShowAd` keeps it to once in half an hour, and never on a player's first day.
-- **Real purchases.** `src/purchases.ts` has no store behind it. `npm run dev` can try Pro with
-  `localStorage['sudokeys-dev-pro'] = '1'`; a build can't.
 - **The two-board mode,** where locked boxes swap to a second board that is revealed at the end. In a
   first simulation almost every game got stuck near the end, so its rules need more work.
 

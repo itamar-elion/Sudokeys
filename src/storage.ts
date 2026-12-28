@@ -3,6 +3,7 @@ import { mirror } from './native';
 import { CURRENT_RULES, type Game, type Mode } from './game';
 import { WORLDS, WORLD_SIZE, firstLevel } from './levels';
 import { noProgress, type Progress } from './progress';
+import { withPaid } from './purchases';
 import { upgradeCollection, type Collection } from './sets';
 
 export interface Run { keys: number; at: number }
@@ -132,8 +133,11 @@ export function noteVisit(day: string): 'first' | 'nextDay' | 'afterWeek' | 'oth
   return days === 1 ? 'nextDay' : days === 7 ? 'afterWeek' : 'other';
 }
 
-export const collection = (): Collection => upgradeCollection(read<Partial<Collection>>('collection', {}), Object.keys(progress().stars).length);
-export const saveCollection = (c: Collection) => write('collection', c);
+/** The products that the store last said are the player's, so that they are there without a connection too. */
+export const owned = () => read<string[]>('paid', []);
+export const saveOwned = (products: string[]) => write('paid', products);
+export const collection = (): Collection => withPaid(upgradeCollection(read<Partial<Collection>>('collection', {}), Object.keys(progress().stars).length), owned());
+export const saveCollection = ({ paid: _, lent: __, ...c }: Collection) => write('collection', c);
 export const soundOn = () => read('sound', true);
 export const saveSound = (on: boolean) => write('sound', on);
 

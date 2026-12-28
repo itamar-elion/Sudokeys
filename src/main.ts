@@ -12,21 +12,22 @@ import { currentLang, initLang, setLang, t } from './i18n';
 import { LEVELS, WORLDS, WORLD_SIZE, dailySetup, firstLevel, levelLocks, levelSetup, localDay, worldOf } from './levels';
 import { levelOpen, nextLevel, winLevel, worldState } from './progress';
 import { nickname } from './nickname';
-import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, cancelReminder, onBack, remindAt, tellScheme } from './native';
-import { noStore, type Plan } from './purchases';
+import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, cancelReminder, onBack, phoneStore, remindAt, tellScheme } from './native';
+import { NO_ADS, PRODUCTS, PRO_KEYS, PRO_MONTH, PRO_YEAR, devStore, hasNoAds, isPro, noStore, offered, setProduct, weeklyKeys, type Outcome } from './purchases';
 import { shareText } from './share';
-import { OFFERS, PARTS, SETS, buy, daysLeft, digitText, forSale, goal, inSeason, loot, missing, news, owns, partPrice, setPrice, type Loot, type Part, type SetId } from './sets';
+import { OFFERS, PARTS, SETS, buy, canWear, daysLeft, digitText, forSale, goal, inSeason, isSpecial, loot, missing, news, owns, partPrice, setPrice, type Loot, type Part, type SetId } from './sets';
 import { setSound, sound, wakeSound } from './sound';
 import { XP, comboDrop, comboKey, comboSeconds, comboTick, gameXp, newCombo, rankOf } from './xp';
-import { addRun, bestKeys, collection, dailyResults, daysPlayed, mayAskReview, mayShowAd, guideSeen, moveOldLevel, needsGuide, noteVisit, progress, saveCollection, saveDaily, saveGame, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
+import { addRun, bestKeys, collection, dailyResults, daysPlayed, mayAskReview, mayShowAd, guideSeen, moveOldLevel, needsGuide, noteVisit, owned, progress, saveCollection, saveDaily, saveGame, saveOwned, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** The app has levels, videos and Pro. The site has none of them. */
+/** The app has levels, videos and the shop. The site has none of them. */
 const inApp = pickEdition(import.meta.env.VITE_EDITION, location.search) === 'app';
 const ads = inPhoneApp ? phoneAds : demoAds;
 document.body.classList.toggle('phone', inPhoneApp);
-const store = noStore;
+const store = !inApp ? noStore : inPhoneApp ? phoneStore : import.meta.env.DEV ? devStore() : noStore;
+const noAds = () => hasNoAds(owned());
 
 let game: Game; // set once the page starts, at the bottom of this file
 let selected = -1;
@@ -57,7 +58,10 @@ function goTo(place: typeof at): void {
   at = place;
   for (const id of ['lobby', 'shop', 'play'] as const) $(id).hidden = id !== place;
   clearInterval(showcase);
-  if (place !== 'play') trial = null;
+  if (place !== 'play') {
+    trial = null;
+    addProKeys();
+  }
   dress();
   if (place === 'lobby') drawLobby();
   if (place === 'shop') openShop();
@@ -306,7 +310,7 @@ function nextGame(): [label: string, run: () => void] {
   if (!inApp) return [t('daily'), showDaily];
   const saved = savedGame('level');
   if (saved?.started) return [t('goOnLevel', { n: saved.level }), () => enterGame(saved)];
-  const next = nextLevel(progress(), Date.now(), store.isPro());
+  const next = nextLevel(progress(), Date.now());
   return next ? [t('levelN', { n: next }), () => start(levelSetup(next))] : [t('worldsWait'), () => showWorld()];
 }
 
@@ -315,13 +319,14 @@ function showSettings(): void {
     [t('language'), () => { setLang(currentLang() === 'he' ? 'en' : 'he'); drawLobby(); showSettings(); }],
     ...(inApp ? [soundAction(showSettings)] : []),
     [t('howTo'), () => through(startGuide)],
-    ...(offersPro() ? [[t('pro'), showPro] as Action] : []),
+    ...(isPro(owned()) ? [['Sudokeys Pro', showPro] as Action] : []),
+    ...(selling() ? [[t('restore'), () => void restore()] as Action] : []),
     ...(hasAdChoices() ? [[t('adChoices'), openAdChoices] as Action] : []),
     [t('back'), closePanel],
   ];
   panel(t('settings'), '', actions);
   const foot = $('panel').appendChild(make('p', 'quiet'));
-  foot.append(Object.assign(document.createElement('a'), { textContent: t('privacy'), href: `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}` }));
+  foot.append(privacyLink());
 }
 const soundAction = (then: () => void): Action => [t(soundOn() ? 'soundOn' : 'soundOff'), () => {
   saveSound(!soundOn());
@@ -334,10 +339,9 @@ const soundAction = (then: () => void): Action => [t(soundOn() ? 'soundOn' : 'so
 /** Without a number: the world the player is in, or the one they are waiting for. */
 function showWorld(world = 0): void {
   const p = progress();
-  const pro = store.isPro();
   const now = Date.now();
   if (!world) {
-    const next = nextLevel(p, now, pro);
+    const next = nextLevel(p, now);
     world = next ? worldOf(next) : WORLDS;
     if (!next) while (world > 1 && !p.finishedAt[world - 1]) world--;
   }
@@ -353,14 +357,14 @@ function showWorld(world = 0): void {
   nav.append(Object.assign(document.createElement('span'), { dir: 'ltr', textContent: `${world} / ${WORLDS}` }));
   step(t('worldNext'), forward ? '‹' : '›', world + 1);
 
-  const state = worldState(world, p, now, pro);
+  const state = worldState(world, p, now);
   const actions: Action[] = [out()];
   if (state.kind === 'open') {
     const grid = body.appendChild(Object.assign(document.createElement('div'), { className: 'levels' }));
     for (let n = firstLevel(world); n < firstLevel(world) + WORLD_SIZE; n++) {
       const b = document.createElement('button');
       b.append(String(n), Object.assign(document.createElement('small'), { textContent: p.stars[n] ? starText(p.stars[n]) : '' }));
-      b.disabled = !levelOpen(n, p, now, pro);
+      b.disabled = !levelOpen(n, p, now);
       if (!b.disabled && !p.stars[n]) b.className = 'now';
       b.setAttribute('aria-label', t('levelLabel', { n, k: levelLocks(n) }));
       b.onclick = () => pickLevel(n);
@@ -373,14 +377,13 @@ function showWorld(world = 0): void {
       : t('worldLocked', { n: world - 1 });
     body.append(Object.assign(document.createElement('p'), { className: 'locked', textContent: text }));
     if (state.kind === 'waiting') {
-      actions.unshift([t('openNow'), () => void openWorld(world), true]);
+      actions.unshift([t(noAds() ? 'openFree' : 'openNow'), () => void openWorld(world), true]);
       if (inPhoneApp) actions.splice(1, 0, [t('remind'), () => {
         remindAt(state.until, t('remindTitle', { n: world }), t('remindText'));
         closePanel();
         say(t('remindSet'));
       }]);
     }
-    if (offersPro()) actions.splice(-1, 0, [t('pro'), showPro]);
   }
   panel(t('world', { n: world }), '', actions, body);
 }
@@ -407,17 +410,89 @@ async function openWorld(world: number): Promise<void> {
   say(t('worldOpened', { n: world }));
 }
 
-/** Pro is not mentioned anywhere until it can really be bought. */
-const offersPro = () => inApp && store.available;
+// ---------- purchases for money ----------
+/** Money is not mentioned anywhere until the store has given prices. */
+const selling = () => PRODUCTS.some((p) => store.price(p));
+/** The price of something that the player can buy right now, or undefined. */
+const moneyFor = (product: string) => (offered(product, collection(), owned(), new Date()) ? store.price(product) : undefined);
 
+/** The store's news: prices, or what the player owns. A game that is being played is left alone. */
+function hearStore(list?: string[]): void {
+  const changed = !!list && [...list].sort().join() !== [...owned()].sort().join();
+  if (changed) {
+    const joined = !isPro(owned()) && isPro(list);
+    saveOwned(list);
+    if (joined) addProKeys(true);
+  }
+  if (at === 'play' || closing) return;
+  if (changed) dress();
+  if (at === 'shop') drawShop();
+  else if (changed) drawLobby();
+}
+/** The weekly keys of Pro come by themselves, with nothing to collect. */
+function addProKeys(joined = false): void {
+  if (!isPro(owned())) return;
+  const had = collection();
+  const c = weeklyKeys(had, Date.now(), joined);
+  if (!c) return;
+  saveCollection(c);
+  if (at !== 'play') say(t('gotProKeys', { n: c.coins - had.coins }));
+}
+/** One payment at a time. */
+let paying = false;
+async function payWith(ask: () => Promise<Outcome>): Promise<Outcome> {
+  if (paying) return 'cancelled';
+  paying = true;
+  try {
+    return await ask();
+  } finally {
+    paying = false;
+  }
+}
+async function payFor(product: string, then: () => void): Promise<void> {
+  const outcome = await payWith(() => store.buy(product));
+  if (outcome === 'bought') then();
+  else if (outcome !== 'cancelled') say(t(outcome === 'waiting' ? 'payWaiting' : 'buyFailed'));
+}
+async function restore(): Promise<void> {
+  const outcome = await payWith(() => store.restore());
+  if (outcome !== 'cancelled') say(t(outcome === 'bought' ? 'restored' : outcome === 'nothing' ? 'restoreNone' : 'restoreFailed'));
+}
+
+const thank = (name: string) => () => {
+  closePanel();
+  drawShop();
+  sound('buy');
+  buzz('win');
+  say(t('thanks', { s: name }));
+};
+function showNoAds(): void {
+  const price = moneyFor(NO_ADS);
+  if (price) panel(t('noAds'), t('noAdsAbout'), [[t('buyFor', { p: price }), () => void payFor(NO_ADS, thank(t('noAds'))), true], [t('back'), closePanel]], make('p', 'quiet', t('payOnce')));
+}
+const ANDROID = /Android/.test(navigator.userAgent);
+const link = (text: string, href: string) => Object.assign(document.createElement('a'), { textContent: text, href });
+const privacyLink = () => link(t('privacy'), `${import.meta.env.VITE_API ?? ''}/privacy?lang=${currentLang()}`);
+/** What Pro gives, what it costs and how it ends. Apple wants all of it here, and the links, before anyone pays. */
 function showPro(): void {
-  count('pro_open');
-  if (store.isPro()) return panel(t('proOn'), t('proAbout'), [out()]);
-  const buy = (plan: Plan) => () => void store.buy(plan).then((ok) => { showPro(); if (!ok) say(t('buyFailed')); });
-  const actions: Action[] = [[t('monthly'), buy('monthly')], [t('yearly'), buy('yearly'), true]];
-  actions.push([t('restore'), () => void store.restore().then(showPro)], out());
-  const about = Object.assign(document.createElement('p'), { textContent: t('proTrial') });
-  panel(t('pro'), t('proAbout'), actions, about);
+  const pro = isPro(owned());
+  const body = make('div', '', `<ul class="holds">${[
+    [t('noAds'), t('noAdsAbout')], [t('proSets'), t('proSetsAbout')], [t('proKeys', { n: PRO_KEYS }), t('proKeysAbout')],
+  ].map(([what, more]) => `<li><b>${what}</b><small>${more}</small></li>`).join('')}</ul><p>${t('proEnds')}</p>`);
+  const plans: Action[] = [];
+  for (const [product, text] of [[PRO_YEAR, 'proYear'], [PRO_MONTH, 'proMonth']] as const) {
+    const price = moneyFor(product);
+    if (price) plans.push([t(text, { p: price }), () => void payFor(product, thank('Sudokeys Pro')), product === PRO_YEAR]);
+  }
+  if (!pro && !plans.length) return;
+  panel(pro ? t('proOn') : 'Sudokeys Pro', '', [...plans, [t('back'), closePanel]], body);
+  const foot = $('panel').appendChild(make('p', 'quiet links'));
+  if (pro) foot.append(link(t('manage'), ANDROID ? 'https://play.google.com/store/account/subscriptions' : 'https://apps.apple.com/account/subscriptions'));
+  else {
+    body.append(make('p', 'quiet', t('proTerms')));
+    if (!ANDROID) foot.append(link(t('terms'), 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'));
+    foot.append(privacyLink());
+  }
 }
 
 // ---------- daily challenge ----------
@@ -718,6 +793,8 @@ function openLock(lock: Element): void {
 function openShop(): void {
   shelf = 'sets';
   drawShop();
+  // Whoever opened the game without a connection may have one now.
+  if (!selling()) store.open(PRODUCTS, hearStore);
   $('shop').scrollTop = 0;
   const c = collection();
   saveCollection({ ...c, seen: rankOf(c.xp).rank });
@@ -742,7 +819,7 @@ function drawShop(): void {
   });
   const goods = $('goods');
   if (shelf === 'mine') {
-    goods.innerHTML = `<div class="mix">${mini(c.on.board, c.on.digits, c.on.lock)}<div>${PARTS.map((p) => `<h3>${t(`part_${p}`)}</h3><div class="row">${c.own[p].map((x) => `<button data-part="${p}" data-set="${x}" aria-pressed="${c.on[p] === x}">${t(`set_${x}`)}</button>`).join('')}</div>`).join('')}<p>${t('mixAbout')}</p></div></div>`;
+    goods.innerHTML = `<div class="mix">${mini(c.on.board, c.on.digits, c.on.lock)}<div>${PARTS.map((p) => `<h3>${t(`part_${p}`)}</h3><div class="row">${SETS.filter((x) => canWear(c, x, p)).map((x) => `<button data-part="${p}" data-set="${x}" aria-pressed="${c.on[p] === x}">${t(`set_${x}`)}</button>`).join('')}</div>`).join('')}<p>${t('mixAbout')}</p></div></div>`;
     goods.querySelectorAll<HTMLButtonElement>('.row button').forEach((b) => {
       b.onclick = () => {
         const [part, set] = [b.dataset.part as Part, b.dataset.set as SetId];
@@ -757,16 +834,43 @@ function drawShop(): void {
   // What can be bought comes first, then what the next ranks bring, and then what is already owned.
   const { rank } = rankOf(c.xp);
   const order = (x: SetId) => (!missing(c, x).length ? 200 : OFFERS[x].rank > rank ? 100 + OFFERS[x].rank : inSeason(x, now) ? 0 : 150);
-  const list = make('div', 'shelf');
-  for (const x of SETS.filter((y) => OFFERS[y].price).sort((a, b) => order(a) - order(b))) {
+  const card = (x: SetId) => {
     const left = missing(c, x).length;
     const tag = seasonTag(x, now);
-    const price = !left ? t('yours') : OFFERS[x].rank > rank ? t('inRank', { n: OFFERS[x].rank }) : !inSeason(x, now) ? t('seasonBack') : `${setPrice(c, x)}${COIN}`;
-    const b = list.appendChild(make('button', `set board-${x}`, `${tag ? `<span class="tag">${tag}</span>` : ''}<span class="pic">${sceneSvg(x)}${mini(x, x, x)}</span><span class="txt"><h3>${t(`set_${x}`)}</h3><span class="price${left && forSale(c, x, now) ? '' : ' no'}">${price}</span><span>${t(`about_${x}`)}</span></span>`));
+    const price = !left ? t('yours') : c.lent ? t('withPro') : OFFERS[x].rank > rank ? t('inRank', { n: OFFERS[x].rank }) : !inSeason(x, now) ? t('seasonBack') : `${setPrice(c, x)}${COIN}`;
+    const money = moneyFor(setProduct(x));
+    const kind = selling() ? `<span class="kind${isSpecial(x) ? ' special' : ''}">${t(isSpecial(x) ? 'kindSpecial' : 'kindRegular')}</span>` : '';
+    const b = make('button', `set board-${x}`, `${tag ? `<span class="tag">${tag}</span>` : ''}${kind}<span class="pic">${sceneSvg(x)}${mini(x, x, x)}</span><span class="txt"><h3>${t(`set_${x}`)}</h3><span class="prices"><span class="price${left && !c.lent && forSale(c, x, now) ? '' : ' no'}">${price}</span>${money ? `<span class="price money">${money}</span>` : ''}</span><span>${t(`about_${x}`)}</span></span>`);
     b.id = `set-${x}`;
     b.onclick = () => showSet(x);
+    return b;
+  };
+  const shelfOf = (sets: SetId[]) => {
+    const list = make('div', 'shelf');
+    list.append(...sets.map(card));
+    return list;
+  };
+  const sold = SETS.filter((y) => OFFERS[y].price).sort((a, b) => order(a) - order(b));
+  if (!selling()) goods.append(shelfOf(sold));
+  else {
+    const deals = make('div', 'deals');
+    const deal = (name: string, about: string, price: string | undefined, open: () => void, best = '') => {
+      if (!price) return;
+      const b = deals.appendChild(make('button', `deal${best}`, `<b>${name}</b><span>${about}</span><span class="price money">${price}</span>`));
+      b.onclick = open;
+    };
+    deal(t('noAds'), t('noAdsAbout'), moneyFor(NO_ADS), showNoAds);
+    const month = moneyFor(PRO_MONTH);
+    deal('Sudokeys Pro', t('proShort', { n: PRO_KEYS }), month && t('proMonth', { p: month }), showPro, ' best');
+    if (deals.childElementCount) goods.append(deals);
+    // What is regular and what is special has to be plain at first sight, because they don't cost the same.
+    for (const special of [false, true]) {
+      goods.append(make('div', 'group', `<h3>${t(special ? 'specialSets' : 'regularSets')}</h3><p>${t(special ? 'specialAbout' : 'regularAbout')}</p>`));
+      goods.append(shelfOf(sold.filter((x) => isSpecial(x) === special)));
+    }
+    const again = goods.appendChild(make('button', 'chip again', t('restore')));
+    again.onclick = () => void restore();
   }
-  goods.append(list);
   place.scrollTop = top;
 }
 function wear(on: Partial<Record<Part, SetId>>): void {
@@ -787,6 +891,8 @@ function showSet(x: SetId): void {
   const name = t(`set_${x}`);
   const left = missing(c, x);
   const body = make('div', '', mini(x, x, x));
+  if (selling()) body.prepend(make('p', `kind${isSpecial(x) ? ' special' : ''}`, `${t(isSpecial(x) ? 'kindSpecial' : 'kindRegular')}`));
+  const money = moneyFor(setProduct(x));
   const pay = (what: Part | 'all', price: number) => () => {
     const next = buy(collection(), x, what, new Date());
     if (!next) return say(price - c.coins === 1 ? t('needKey1') : t('needKeys', { n: price - c.coins }));
@@ -801,12 +907,14 @@ function showSet(x: SetId): void {
       showSet(x);
       return say(news);
     }
-    // A whole set opens its own door, on the menu in its own style.
-    through(() => { goTo('lobby'); say(news); });
+    wholeSet(news);
   };
+  // A whole set opens its own door, on the menu in its own style.
+  const wholeSet = (news: string) => through(() => { goTo('lobby'); say(news); });
   const actions: Action[] = [[t('watchOpen'), () => { openLock(body.querySelector('.lk')!); sound(`open-${x}`); }]];
   let about = '';
-  if (!left.length) actions.unshift([t('wearSet'), () => { wear({ board: x, digits: x, lock: x }); drawShop(); closePanel(); sound(`open-${x}`); }, true]);
+  const wearIt: Action = [t('wearSet'), () => { wear({ board: x, digits: x, lock: x }); drawShop(); closePanel(); sound(`open-${x}`); }, true];
+  if (!left.length) actions.unshift(wearIt);
   else {
     const sale = forSale(c, x, now);
     if (!sale) about = inSeason(x, now) ? t('setSoon', { n: OFFERS[x].rank, r: rankOf(c.xp).rank }) : t('seasonBack');
@@ -818,10 +926,22 @@ function showSet(x: SetId): void {
         b.setAttribute('aria-label', `${t(`part_${p}`)}: ${partPrice(x, p)}`);
         b.onclick = pay(p, partPrice(x, p));
       }
-      actions.unshift([`${t(left.length < PARTS.length ? 'restOfSet' : 'wholeSet')}: ${setPrice(c, x)} 🔑`, pay('all', setPrice(c, x)), true]);
+      actions.unshift([`${t(left.length < PARTS.length ? 'restOfSet' : 'wholeSet')}: ${setPrice(c, x)} 🔑`, pay('all', setPrice(c, x)), !c.lent]);
     }
-    const next = nextLevel(progress(), Date.now(), store.isPro());
-    if (next) actions.push([t('trySet'), () => { const g = savedGame('level'); if (g?.started) enterGame(g, x); else start(levelSetup(next), x); }]);
+    if (c.lent) {
+      about = sale ? t('keepAbout') : '';
+      actions.unshift(wearIt);
+    }
+    if (money) {
+      actions.splice(sale ? 1 : 0, 0, [t('unlockNow', { p: money }), () => void payFor(setProduct(x), () => {
+        wear({ board: x, digits: x, lock: x });
+        sound('buy');
+        buzz('win');
+        wholeSet(t('bought', { s: name }));
+      }), !sale]);
+    }
+    const next = nextLevel(progress(), Date.now());
+    if (next && !c.lent) actions.push([t('trySet'), () => { const g = savedGame('level'); if (g?.started) enterGame(g, x); else start(levelSetup(next), x); }]);
   }
   actions.push([t('back'), closePanel]);
   panel(name, about, actions, body, x);
@@ -841,7 +961,7 @@ function showWin(previousBest: number | undefined, xp: Award | null): void {
   const now = Date.now();
   const worldDone = level % WORLD_SIZE === 0 && !!p.finishedAt[worldOf(level)];
   const actions: Action[] = [shareAction(t(seconds === null ? 'shareLevel' : 'shareLevelTime', { n: level, s: '⭐'.repeat(s), t: clock(seconds ?? 0) })), [t('again'), () => start(levelSetup(level))], ...(xp ? shopActions() : []), out()];
-  if (level < LEVELS && levelOpen(level + 1, p, now, store.isPro())) {
+  if (level < LEVELS && levelOpen(level + 1, p, now)) {
     actions.unshift([t('nextLevel', { n: level + 1 }), () => start(levelSetup(level + 1)), true]);
   } else if (level < LEVELS) actions.unshift([t('toWorlds'), () => showWorld(worldOf(level + 1)), true]);
   if (worldDone && previousBest === undefined) maybeAskReview();
@@ -992,7 +1112,7 @@ async function show(result: PlaceResult, cell: number, digit: number, hinted = f
   saveProgress(winLevel(game.level, starsFor(game.mistakes), solveSeconds(game), progress(), Date.now()));
   say(t('boardDone'));
   await wait(700);
-  if (!store.isPro() && mayShowAd(Date.now())) await ads.afterLevel(game.level);
+  if (!noAds() && mayShowAd(Date.now())) await ads.afterLevel(game.level);
   if (selected >= 0 && game.locked.includes(boxOf(selected))) selected = -1;
   box.classList.remove('done');
   busy = false;
@@ -1032,9 +1152,9 @@ function hint(): void {
 }
 
 // ---------- rewarded video ----------
-/** Plays a video in the panel. Pro players get the reward without one. */
+/** Plays a video in the panel. Whoever paid for no ads gets the reward without one. */
 async function earnReward(): Promise<boolean> {
-  if (store.isPro()) return true;
+  if (noAds()) return true;
   count('video_offer');
   const bar = Object.assign(document.createElement('div'), { className: 'progress' });
   const fill = bar.appendChild(document.createElement('i'));
@@ -1071,7 +1191,7 @@ function offer(reward: 'hints' | 'time'): void {
     drawStats();
     say(time ? t('gotTime', { n: RULES.adSeconds }) : t('gotHints', { n: RULES.adHints }));
   });
-  if (store.isPro()) return take();
+  if (noAds()) return take();
   panel(t(time ? 'timeUp' : 'noHintsLeft'), t(time ? 'offerTime' : 'offerHints', { n: time ? RULES.adSeconds : RULES.adHints }), [
     [t('watch'), take, true], [t(time ? 'endGame' : 'notNow'), decline],
   ]);
@@ -1183,7 +1303,11 @@ setInterval(() => {
   else endRun();
 }, 200);
 addEventListener('visibilitychange', () => {
-  if (!document.hidden) return closeOldDaily();
+  if (!document.hidden) {
+    // A subscription may have ended, or a purchase on another device come, while the game was put away.
+    if (selling()) store.open(PRODUCTS, hearStore);
+    return closeOldDaily();
+  }
   if (at === 'play') {
     saveGame(game);
     // Whoever comes back to a clock finds it stopped.
@@ -1204,6 +1328,7 @@ if (visit === 'first') count('first_open');
 if (visit === 'nextDay') count('back_next_day');
 if (visit === 'afterWeek') count('back_after_week');
 void sendPending();
+store.open(PRODUCTS, hearStore);
 const duel = readDuel(location.search);
 if (needsGuide()) {
   // Straight to a board, and from there to a first game. The menu comes after it.

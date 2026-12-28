@@ -9,6 +9,7 @@ import game from './src/game';
 import { offersAdChoices, prepareAds, showAdChoices, showRewarded } from './src/ads';
 import { bringBack, keep, readAll, whenCloudAnswers } from './src/keep';
 import { forgetReminder, remind } from './src/remind';
+import { SELLING, openTill } from './src/store';
 
 /** The page is inside the app. The site's address gives it a place to save in, and reaches the shared tables. */
 const SITE = 'https://sudokeys.pages.dev/';
@@ -25,6 +26,9 @@ type Message =
   | { type: 'remind'; at: number; title: string; text: string }
   | { type: 'forgetReminder' }
   | { type: 'exit' }
+  | { type: 'store'; products: string[] }
+  | { type: 'buy'; id: number; product: string }
+  | { type: 'restore'; id: number }
   | { type: 'page'; insets: boolean; modern: boolean };
 
 /** Puts back what the web view may have lost, before the game starts. A copy from the cloud (`all`) replaces what is there. */
@@ -63,6 +67,7 @@ function Game() {
   const [page, setPage] = useState(() => ({ n: 0, before: restore(bringBack()) }));
   const source = useMemo(() => ({ html: game, baseUrl: SITE }), []);
   const tell = (message: object) => web.current?.injectJavaScript(`window.fromApp?.(${JSON.stringify(message)});true;`);
+  const till = useRef<ReturnType<typeof openTill> | null>(null);
   const openAgain = useCallback((all: boolean) => {
     loaded.current = false;
     setPage((p) => ({ n: p.n + 1, before: restore(all) }));
@@ -91,6 +96,10 @@ function Game() {
     } else if (m.type === 'adChoices') await showAdChoices();
     else if (m.type === 'remind') await remind(m.at, m.title, m.text).catch(() => {});
     else if (m.type === 'forgetReminder') await forgetReminder().catch(() => {});
+    else if (m.type === 'store') {
+      if (SELLING) await (till.current ??= openTill(tell)).open(m.products);
+    } else if (m.type === 'buy') await till.current?.buy(m.id, m.product);
+    else if (m.type === 'restore') await till.current?.restore(m.id);
     else if (m.type === 'exit') BackHandler.exitApp();
     else if (m.type === 'page' && ANDROID) {
       setPadded(!m.insets);
