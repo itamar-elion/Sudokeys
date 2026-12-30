@@ -89,7 +89,7 @@ function Game() {
     if (m.type === 'save') keep(m.key, m.text);
     else if (m.type === 'buzz') BUZZ[m.kind]().catch(() => {});
     else if (m.type === 'share') Share.share({ message: m.text }).catch(() => {});
-    else if (m.type === 'ad') tell({ type: 'ad', id: m.id, earned: await showRewarded() });
+    else if (m.type === 'ad') tell({ type: 'ad', id: m.id, end: await showRewarded() });
     else if (m.type === 'bar') setBar({ style: m.style, color: m.color });
     else if (m.type === 'review') {
       if (await StoreReview.isAvailableAsync()) await StoreReview.requestReview().catch(() => {});

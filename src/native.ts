@@ -1,11 +1,11 @@
 /** The line to the phone app, which shows the game in a web view (mobile/App.tsx). On the site none of it does anything. */
-import type { Ads } from './ads';
+import type { Ads, VideoEnd } from './ads';
 import type { Outcome, Store } from './purchases';
 
 interface Host {
   ReactNativeWebView?: { postMessage(text: string): void };
   /** Called by the app. */
-  fromApp?: (message: { type: 'ad'; id: number; earned: boolean } | { type: 'adChoices'; offer: boolean } | { type: 'back' } | { type: 'store'; prices?: Record<string, string>; owned?: string[] } | { type: 'paid'; id: number; outcome: Outcome }) => void;
+  fromApp?: (message: { type: 'ad'; id: number; end: VideoEnd } | { type: 'adChoices'; offer: boolean } | { type: 'back' } | { type: 'store'; prices?: Record<string, string>; owned?: string[] } | { type: 'paid'; id: number; outcome: Outcome }) => void;
 }
 const host = (typeof window === 'undefined' ? {} : window) as Host;
 
@@ -58,7 +58,7 @@ export const phoneStore: Store = {
 };
 
 let lastAd = 0;
-const waiting = new Map<number, (earned: boolean) => void>();
+const waiting = new Map<number, (end: VideoEnd) => void>();
 host.fromApp = (m) => {
   if (m.type === 'adChoices') adChoices = m.offer;
   else if (m.type === 'back') {
@@ -71,7 +71,7 @@ host.fromApp = (m) => {
     paying.get(m.id)?.(m.outcome);
     paying.delete(m.id);
   } else {
-    waiting.get(m.id)?.(m.earned);
+    waiting.get(m.id)?.(m.end);
     waiting.delete(m.id);
   }
 };

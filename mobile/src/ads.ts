@@ -55,27 +55,27 @@ export async function showAdChoices(): Promise<void> {
   await AdsConsent.showPrivacyOptionsForm().catch(() => {});
 }
 
-/** One video. True only once Google says the reward was earned. */
-export async function showRewarded(): Promise<boolean> {
-  if (!(await prepareAds())) return false;
+/** One video. Earned only once Google says so, and none when there is no advert, no connection or no answer in time. */
+export async function showRewarded(): Promise<'earned' | 'closed' | 'none'> {
+  if (!(await prepareAds())) return 'none';
   const personal = await mayTrack();
   return new Promise((resolve) => {
     const ad = RewardedAd.createForAdRequest(UNIT, { requestNonPersonalizedAdsOnly: !personal });
     let earned = false;
-    const done = (result: boolean) => {
+    const done = (result: 'earned' | 'closed' | 'none') => {
       clearTimeout(timer);
       stop.forEach((f) => f());
       resolve(result);
     };
-    const timer = setTimeout(() => done(false), LOAD_MS);
+    const timer = setTimeout(() => done('none'), LOAD_MS);
     const stop = [
       ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
         clearTimeout(timer);
-        ad.show().catch(() => done(false));
+        ad.show().catch(() => done('none'));
       }),
       ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => { earned = true; }),
-      ad.addAdEventListener(AdEventType.CLOSED, () => done(earned)),
-      ad.addAdEventListener(AdEventType.ERROR, () => done(false)),
+      ad.addAdEventListener(AdEventType.CLOSED, () => done(earned ? 'earned' : 'closed')),
+      ad.addAdEventListener(AdEventType.ERROR, () => done('none')),
     ];
     ad.load();
   });

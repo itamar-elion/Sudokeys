@@ -1,8 +1,10 @@
+/** How a video ended: the reward was earned, the viewer closed it early, or there was none to show. */
+export type VideoEnd = 'earned' | 'closed' | 'none';
+
 export interface Ads {
   /** False for the stand-in, so that the screen can say so. */
   readonly real: boolean;
-  /** Resolves true once the viewer has earned the reward, false if the video failed or was closed. */
-  rewarded(onProgress: (done: number, secondsLeft: number) => void): Promise<boolean>;
+  rewarded(onProgress: (done: number, secondsLeft: number) => void): Promise<VideoEnd>;
   /** The place for a full-screen advert after a level is won. Resolves when the game may go on. */
   afterLevel(level: number): Promise<void>;
 }
@@ -19,7 +21,7 @@ export const demoAds: Ads = {
         onProgress(done, Math.ceil(((1 - done) * length) / 1000));
         if (done === 1) {
           clearInterval(timer);
-          resolve(true);
+          resolve('earned');
         }
       }, 100);
     }),

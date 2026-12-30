@@ -1,7 +1,7 @@
 import '@fontsource-variable/rubik';
 import './style.css';
 import './sets.css';
-import { demoAds } from './ads';
+import { demoAds, type VideoEnd } from './ads';
 import { lockSvg, sceneSvg } from './art';
 import { beginRun, count, deleteScores, endRunOnline, getTable, sendCounts, sendPending, type Table } from './api';
 import { duelQuery, readDuel, type Duel } from './duel';
@@ -399,9 +399,11 @@ function pickLevel(n: number): void {
 }
 
 async function openWorld(world: number): Promise<void> {
-  if (!(await earnReward())) {
+  const end = await earnReward();
+  if (end === 'none') return noVideo(() => void openWorld(world), t('back'), () => showWorld(world));
+  if (end === 'closed') {
     showWorld(world);
-    return void say(t('adFailed'));
+    return void say(t('adClosed'));
   }
   const p = progress();
   saveProgress({ ...p, opened: [...p.opened, world] });
@@ -1158,8 +1160,8 @@ function hint(): void {
 
 // ---------- rewarded video ----------
 /** Plays a video in the panel. Whoever paid for no ads gets the reward without one. */
-async function earnReward(free = noAds()): Promise<boolean> {
-  if (free) return true;
+async function earnReward(free = noAds()): Promise<VideoEnd> {
+  if (free) return 'earned';
   count('video_offer');
   const bar = Object.assign(document.createElement('div'), { className: 'progress' });
   const fill = bar.appendChild(document.createElement('i'));
@@ -1171,10 +1173,15 @@ async function earnReward(free = noAds()): Promise<boolean> {
   return ads.rewarded((done, seconds) => {
     fill.style.width = `${done * 100}%`;
     if (!ads.real) left.textContent = t('adLeft', { n: seconds });
-  }).then((earned) => {
-    if (earned) count('video_done');
-    return earned;
-  }).catch(() => false);
+  }).then((end) => {
+    if (end === 'earned') count('video_done');
+    return end;
+  }).catch(() => 'none');
+}
+
+/** Says that there is no video, and stays until the player picks: once more, or the way out. */
+function noVideo(again: () => void, outLabel: string, wayOut: () => void): void {
+  panel(t('adNone'), t('adNoneWhy'), [[t('tryAgain'), again, true], [outLabel, wayOut]]);
 }
 
 /** App only. Hints in any game but the daily challenge, and one extra minute in an endless run. */
@@ -1186,10 +1193,12 @@ function offer(reward: 'hints' | 'time'): void {
     return say(t('gotHints', { n: RULES.adHints }));
   }
   const decline = time ? () => endRun() : closePanel;
-  const take = () => void earnReward(time && noAds()).then((earned) => {
-    if (!earned) {
+  const declineLabel = t(time ? 'endGame' : 'notNow');
+  const take = () => void earnReward(time && noAds()).then((end) => {
+    if (end === 'none') return noVideo(take, declineLabel, decline);
+    if (end === 'closed') {
       decline();
-      return say(t('adFailed'));
+      return say(t('adClosed'));
     }
     logVideo(game, reward);
     if (time) {
@@ -1204,7 +1213,7 @@ function offer(reward: 'hints' | 'time'): void {
   // Whoever paid for no ads and had the free hints may still choose a video for more, like everyone else.
   if (time && noAds()) return take();
   panel(t(time ? 'timeUp' : 'noHintsLeft'), t(time ? 'offerTime' : 'offerHints', { n: time ? RULES.adSeconds : RULES.adHints }), [
-    [t('watch'), take, true], [t(time ? 'endGame' : 'notNow'), decline],
+    [t('watch'), take, true], [declineLabel, decline],
   ]);
 }
 
