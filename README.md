@@ -42,8 +42,8 @@ What is in it:
   gives them up, after a question. A call or a closed app costs nothing: the level waits.
 - **Sets and the shop (app only):** a set is a board, a way of writing digits, and a lock with its own opening and sound.
   Eleven of them are sold for keys, whole or in parts, and the parts can be mixed. Higher ranks put more of them in the
-  shop, and ice is sold only in winter. Any of them can be tried for one game. The menu and the way in and out of a game
-  are in the style of the set in use. Prices are in `src/sets.ts`, colours and digits in `src/sets.css`, drawings in `src/art.ts`.
+  shop, and ice is sold only in winter. Any of them can be tried once, for one move, and
+  is then offered for sale. The menu and the way in and out of a game are in the style of the set in use. Prices are in `src/sets.ts`, colours and digits in `src/sets.css`, drawings in `src/art.ts`.
 - **Sound (app only):** made by `scripts/make-sounds.py`, so nothing is recorded or licensed.
 - **Challenge a friend:** a link to the board an Endless run started from, and its keys (`src/duel.ts`). The first one
   sent in a day gives 100 XP in the app.

@@ -1,6 +1,6 @@
 import css from '../src/sets.css?raw';
 import { expect, it } from 'vitest';
-import { OFFERS, PARTS, SETS, WELCOME, buy, daysLeft, digitText, forSale, goal, inSeason, loot, missing, news, noCollection, partPrice, setPrice, upgradeCollection } from '../src/sets';
+import { OFFERS, PARTS, SETS, WELCOME, buy, canTry, daysLeft, digitText, forSale, goal, inSeason, loot, missing, news, noCollection, partPrice, setPrice, tryOut, upgradeCollection } from '../src/sets';
 
 const winter = new Date(2026, 11, 27);
 const summer = new Date(2027, 6, 1);
@@ -39,6 +39,19 @@ it('sells by rank and by season', () => {
   expect(news({ ...c, xp: 1000 })).toEqual(['egypt', 'jungle']);
   expect(news({ ...c, xp: 1000, seen: 3 })).toEqual([]);
   expect(goal(c, winter)).toBe('rome');
+});
+it('lets each set be tried once', () => {
+  const c = noCollection();
+  expect(canTry(c, 'rome')).toBe(true);
+  const tried = tryOut(tryOut(c, 'rome'), 'rome');
+  expect(tried.tried).toEqual(['rome']);
+  expect([canTry(tried, 'rome'), canTry(tried, 'japan')]).toEqual([false, true]);
+  // It is still remembered after the collection was saved and read again.
+  expect(canTry(upgradeCollection(JSON.parse(JSON.stringify(tried)), 0), 'rome')).toBe(false);
+});
+it('has nothing to try in a set that can be worn already', () => {
+  expect(canTry(noCollection(), 'classic')).toBe(false);
+  expect(canTry({ ...noCollection(), lent: true }, 'rome')).toBe(false);
 });
 it('turns levels that were won before the shop into keys, once', () => {
   const c = upgradeCollection({ xp: 500, digits: 'hand' } as object, 4);

@@ -49,6 +49,8 @@ export interface Collection {
   /** When Pro last added its weekly keys, in milliseconds. */
   proAt?: number;
   on: Record<Part, SetId>;
+  /** Sets that had their one try in a game. */
+  tried?: SetId[];
   /** The last rank whose news in the shop the player has seen. */
   seen: number;
   bestCombo: number;
@@ -74,6 +76,9 @@ export function upgradeCollection(saved: Partial<Collection>, levelsWon: number)
 export const owns = (c: Collection, set: SetId, part: Part) => c.own[part].includes(set) || !!c.paid?.includes(set);
 export const canWear = (c: Collection, set: SetId, part: Part) => !!c.lent || owns(c, set, part);
 export const missing = (c: Collection, set: SetId) => PARTS.filter((p) => !owns(c, set, p));
+/** A set that isn't the player's can be tried once, for one move. */
+export const canTry = (c: Collection, set: SetId) => !c.lent && missing(c, set).length > 0 && !c.tried?.includes(set);
+export const tryOut = (c: Collection, set: SetId): Collection => (c.tried?.includes(set) ? c : { ...c, tried: [...(c.tried ?? []), set] });
 /** The rest of a set never costs more than the whole of it. */
 export const setPrice = (c: Collection, set: SetId) => Math.min(OFFERS[set].price, missing(c, set).reduce((sum, p) => sum + partPrice(set, p), 0));
 export const inSeason = (set: SetId, now: Date) => !OFFERS[set].months || OFFERS[set].months.includes(now.getMonth() + 1);
