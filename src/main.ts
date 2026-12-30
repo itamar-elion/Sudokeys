@@ -15,7 +15,7 @@ import { nickname } from './nickname';
 import { buzz, hasAdChoices, inPhoneApp, openAdChoices, phoneAds, askReview, cancelReminder, onBack, phoneStore, remindAt, tellScheme } from './native';
 import { NO_ADS, PRODUCTS, PRO_KEYS, PRO_MONTH, PRO_YEAR, devStore, hasNoAds, isPro, noStore, offered, setProduct, weeklyKeys, type Outcome } from './purchases';
 import { shareText } from './share';
-import { OFFERS, PARTS, SETS, buy, canWear, daysLeft, digitText, forSale, goal, inSeason, isSpecial, loot, missing, news, owns, partPrice, setPrice, type Loot, type Part, type SetId } from './sets';
+import { OFFERS, PARTS, SETS, buy, canTry, canWear, daysLeft, digitText, forSale, goal, inSeason, isSpecial, loot, missing, news, owns, partPrice, setPrice, tryOut, type Loot, type Part, type SetId } from './sets';
 import { setSound, sound, wakeSound } from './sound';
 import { XP, comboDrop, comboKey, comboSeconds, comboTick, gameXp, newCombo, rankOf } from './xp';
 import { addRun, bestKeys, collection, dailyResults, daysPlayed, mayAskReview, mayShowAd, guideSeen, moveOldLevel, needsGuide, noteVisit, owned, progress, saveCollection, saveDaily, saveGame, saveOwned, saveProgress, saveSound, savedGame, soundOn, topRuns } from './storage';
@@ -38,7 +38,7 @@ let busy = false;
 let flight: { closed: number; opened: number; end: () => void } | null = null;
 /** The box that the first-time guide points at. */
 let target = -1;
-/** A set that isn't the player's yet, tried for one game. */
+/** A set that isn't the player's yet, tried for one move. */
 let trial: SetId | null = null;
 /** Where the player is. The menu and the shop are places of their own, away from the board. */
 let at: 'lobby' | 'shop' | 'play' = 'lobby';
@@ -600,6 +600,8 @@ function enterGame(g: Game, set: SetId | null = null): void {
   through(() => {
     goTo('play');
     trial = set;
+    // The try is used up here, so that leaving before the move doesn't give another one.
+    if (set) saveCollection(tryOut(collection(), set));
     dress();
     const goesOn = g.started;
     play(g);
@@ -891,8 +893,8 @@ function shopActions(): Action[] {
   const set = goal(c, new Date());
   return set && c.coins >= setPrice(c, set) ? [[t('toShop'), () => through(() => goTo('shop'))]] : [];
 }
-/** One set, up close: its parts, and what they cost. */
-function showSet(x: SetId): void {
+/** One set, up close: its parts, and what they cost. In a game, `tried` says that it was just tried there. */
+function showSet(x: SetId, tried = false): void {
   const c = collection();
   const now = new Date();
   const name = t(`set_${x}`);
@@ -910,14 +912,21 @@ function showSet(x: SetId): void {
     buzz('win');
     const news = t('bought', { s: what === 'all' ? name : `${name}, ${t(`part_${what}`)}` });
     if (missing(next, x).length) {
-      drawShop();
-      showSet(x);
+      if (tried) draw();
+      else drawShop();
+      showSet(x, tried);
       return say(news);
     }
     wholeSet(news);
   };
-  // A whole set opens its own door, on the menu in its own style.
-  const wholeSet = (news: string) => through(() => { goTo('lobby'); say(news); });
+  // A whole set opens its own door, on the menu in its own style. After a try, the game goes on with it.
+  const wholeSet = (news: string) => {
+    if (!tried) return through(() => { goTo('lobby'); say(news); });
+    closePanel();
+    draw();
+    sound(`open-${x}`);
+    say(news);
+  };
   const actions: Action[] = [[t('watchOpen'), () => { openLock(body.querySelector('.lk')!); sound(`open-${x}`); }]];
   let about = '';
   const wearIt: Action = [t('wearSet'), () => { wear({ board: x, digits: x, lock: x }); drawShop(); closePanel(); sound(`open-${x}`); }, true];
@@ -948,9 +957,10 @@ function showSet(x: SetId): void {
       }), !sale]);
     }
     const next = nextLevel(progress(), Date.now());
-    if (next && !c.lent) actions.push([t('trySet'), () => { const g = savedGame('level'); if (g?.started) enterGame(g, x); else start(levelSetup(next), x); }]);
+    if (next && canTry(c, x)) actions.push([t('trySet'), () => { const g = savedGame('level'); if (g?.started) enterGame(g, x); else start(levelSetup(next), x); }]);
   }
-  actions.push([t('back'), closePanel]);
+  if (tried) about = about ? `${t('tried')} ${about}` : t('tried');
+  actions.push([t(tried ? 'resume' : 'back'), closePanel]);
   panel(name, about, actions, body, x);
 }
 
@@ -1025,8 +1035,23 @@ function scoreKey(closed: number, hinted: boolean, kind: PlaceResult['kind']): v
   sound(game.locks && !game.locked.length && kind === 'box' ? 'box' : 'key', c.step);
 }
 
+/** One move was made with a set that was tried: it comes off, and the player is offered to buy it. */
+async function endTrial(): Promise<void> {
+  const set = trial;
+  if (!set || game.over) return;
+  // A moment to see the move, and a key that flies to its lock.
+  busy = true;
+  await wait(1400);
+  busy = false;
+  trial = null;
+  dress();
+  draw();
+  showSet(set, true);
+}
+
 async function show(result: PlaceResult, cell: number, digit: number, hinted = false): Promise<void> {
   if (result.kind === 'ignored') return;
+  void endTrial();
   if (result.kind === 'wrong') {
     buzz('wrong');
     sound('wrong');
